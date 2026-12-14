@@ -1,4 +1,16 @@
-# Implementation Status (updated 2026-12-05, release freeze, Milestone 7)
+# Implementation Status (updated 2026-12-14, Milestone 8)
+
+## Completed - Milestone 8: Explainable attack analysis + hardening (see docs/EXPLAINABILITY.md)
+- `simulation/explain.py`: hop attribution (inherited access vs vulnerability vs controls), link usage from recorded attack paths,
+  same-seed counterfactual link cuts, continuity-checked greedy cut-set, leave-one-out contribution, residual paths, "in practice" hints
+- API `POST /api/explain`; dashboard page **Explain Attack** (graph with attack path + recommended cuts, hop table, cut rationale, all links evaluated, method)
+- Hardening: concurrency limit on simulation endpoints (HTTP 429), request-body size cap (HTTP 413), SBOM component cap,
+  SBOM id validation on file lookups, SHA-256 integrity sidecar for joblib model files (unsigned files are never unpickled)
+- Frontend pages code-split with React.lazy (initial bundle ≈ 1 MB -> 165 kB)
+- Tests: `test_explain.py` (faithfulness: re-simulation reproduces every "after" number; hop factors recompose hop probability;
+  rejected links really violate continuity; determinism; a bottleneck toy graph), `test_hardening.py`. 248 backend tests passing.
+- Not done: browser smoke suite not extended to the Explain page; Docker Compose still not provided.
+
 
 ## Completed - Milestone 1: Foundation
 - Project structure, git repo, requirements, pytest config

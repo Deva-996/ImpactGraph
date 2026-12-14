@@ -135,12 +135,12 @@ const GraphView = forwardRef<GraphHandle, GraphViewProps>(function GraphView(pro
         if (importedIds?.has(n.id())) n.addClass("imported");
       });
       cy.edges().forEach((e) => {
-        e.removeClass("pathedge trav stepedge dim");
+        e.removeClass("pathedge trav stepedge cutedge dim");
         const c = edgeClass?.[e.id()]; if (c) e.addClass(c.join(" "));
         const w = edgeWidth?.[e.id()]; if (w !== undefined) e.data("tw", w);
       });
       if (dimOthers) {
-        cy.edges().forEach((e) => { if (!e.hasClass("pathedge") && !e.hasClass("trav") && !e.hasClass("stepedge")) e.addClass("dim"); });
+        cy.edges().forEach((e) => { if (!e.hasClass("pathedge") && !e.hasClass("trav") && !e.hasClass("stepedge") && !e.hasClass("cutedge")) e.addClass("dim"); });
       }
     });
   }, [overlay, edgeClass, edgeWidth, searchHits, importedIds, dimOthers, data, visTick]);

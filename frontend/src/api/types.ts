@@ -219,3 +219,47 @@ export interface PublicAlert {
 export interface PublicReplayResult { flows_replayed: number; true_attack_flows_in_sample: number; alerts_created: number; alerts_correct_category: number; alerts: PublicAlert[]; note: string }
 export interface PublicTriggerResult { alert: PublicAlert; simulation_id: string; scenario_id: string; entry_point: { node: string; initial_probability: number };
   summary: { expected_compromised_components: number; probability_reach_critical_asset: number; expected_impact_score: number } }
+
+// ---------------------------------------------------------------- explainability (POST /api/explain)
+export interface ExplainRequest { scenario_id: string; trials: number; seed: number; control_set: "none" | "baseline"; max_cuts?: number; max_candidates?: number }
+export interface XMetrics { expected_impact: number; probability_reach_critical: number; expected_compromised: number }
+export interface XEdge {
+  edge_id: string; from: string; to: string; from_name: string; to_name: string; rel_type: string; permission?: string | null;
+  protocol?: string | null; port?: number | null; essential: boolean; description: string;
+  attack_from: string; attack_to: string; attack_from_name: string; attack_to_name: string; in_practice: string;
+}
+export interface XHop {
+  transition: string; edge_id: string; from: string; to: string; from_name: string; to_name: string; rel_type: string; hop_probability: number;
+  factors: { p_base: number; p_conditions: number; p_access: number; vulnerability_uplift: number; p_attack: number; controls: string[]; control_reduction: number };
+  attribution: { legitimate_access_share: number; vulnerability_share: number };
+  vulnerabilities: { id: string; cvss: number; exploit_available: boolean }[]; dominant_factor: string; unprotected: boolean; explanation: string;
+}
+export interface XPath { target: string; target_name: string; probability: number; share_of_target_compromises: number; nodes: string[]; node_names: string[]; hops: XHop[]; narrative: string }
+export interface XLink extends XEdge {
+  critical_path_share: number; traversal_share: number;
+  solo_cut: XMetrics & { impact_reduction: number; impact_reduction_fraction: number };
+  continuity: { admissible: boolean; explanation: string }; status: "candidate" | "rejected_continuity" | "no_effect"; reason: string;
+}
+export interface XCut extends XEdge {
+  order: number; critical_path_share: number; marginal_impact_reduction: number; marginal_impact_reduction_fraction: number;
+  after_this_cut: XMetrics; leave_one_out_impact_increase: number; explanation: string;
+}
+export interface ExplainResult {
+  scenario: { id: string; name: string; description: string; mitre_techniques: string[] };
+  config: { trials: number; seed: number; control_set: string };
+  headline: string; baseline: XMetrics;
+  why_attack: {
+    summary: string[]; trials_reaching_critical: number; attack_paths: XPath[];
+    entry_points: { node: string; name: string; type: string; zone: string; initial_probability: number; effective_probability: number; controls: string[]; explanation: string }[];
+    unprotected_weak_points: (XEdge & { traversal_share: number; critical_path_share: number; hop_probability: number; dominant_factor: string; explanation: string })[];
+  };
+  link_analysis: { ranked_by: string; links: XLink[] };
+  recommended_cuts: XCut[];
+  after_cuts: XMetrics & {
+    impact_reduction_fraction: number; relationships_cut: string[];
+    continuity: { admissible: boolean; explanation: string; legitimate_paths_preserved: number; legitimate_paths_total: number; hard_rules_satisfied: number; hard_rules_total: number };
+    residual_top_paths: { target: string; target_name: string; probability: number; node_names: string[] }[];
+  };
+  not_cut: { edge_id: string; from_name: string; to_name: string; reason: string }[];
+  method: string[]; caveats: string[]; model_notice: string;
+}

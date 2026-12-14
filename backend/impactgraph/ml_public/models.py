@@ -16,6 +16,7 @@ import sklearn
 from sklearn.ensemble import IsolationForest, RandomForestClassifier
 from sklearn.metrics import confusion_matrix, precision_recall_fscore_support, roc_auc_score
 
+from impactgraph.integrity import verify_digest, write_digest
 from . import unsw
 from .preprocess import UnswPreprocessor
 from .unsw import CATEGORIES, NORMAL, Flows
@@ -129,6 +130,7 @@ def train_models(seed: int = 1234, contamination: float = DEFAULT_CONTAMINATION,
     if save:
         d = model_dir(); d.mkdir(parents=True, exist_ok=True)
         joblib.dump({"pre_if": pre_if, "pre_rf": pre_rf, "iso": iso, "rf": rf, "meta": meta}, d / "unsw_models.joblib", compress=3)
+        write_digest(d / "unsw_models.joblib")
         (d / "unsw_meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
         _cache.update(key=None, bundle=None)
     return meta
@@ -140,7 +142,7 @@ _cache: dict = {"key": None, "bundle": None}
 def load_models():
     """Persisted public models (joblib; load only files this application wrote). None if not trained."""
     f = model_dir() / "unsw_models.joblib"
-    if not f.exists():
+    if not f.exists() or not verify_digest(f):  # untrusted/unsigned file: do not unpickle (retrain from the UI)
         return None
     key = (str(f), f.stat().st_mtime_ns)
     if _cache["key"] != key:
@@ -158,6 +160,9 @@ def status() -> dict:
         meta = json.loads(f.read_text(encoding="utf-8"))
         meta["dataset_summary"] = meta.pop("dataset")     # keep status["dataset"] as the dataset name
         out.update(trained=True, **{k: v for k, v in meta.items() if k != "preprocessing"})
+        mf = model_dir() / "unsw_models.joblib"
+        if not (mf.exists() and verify_digest(mf)):
+            out.update(trained=False, note="model file missing or failed its integrity check (no matching .sha256); retrain to use it")
     return out
 
 

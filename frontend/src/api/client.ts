@@ -1,7 +1,7 @@
 import type {
   Admissibility, CompareResult, Control, DatasetInfo, GraphData, ReactiveAction, ReactiveCfg, EntryPoint, Scenario, SbomListItem,
   SbomRecord, SbomSample, SbomUploadResponse, SimListItem, SimRequest, SimResult, MlRecord, MlDetection, MlClassification, MlAlert, MlStatus, MlTriggerResult,
-  PublicStatus, PublicReplayResult, PublicAlert, PublicTriggerResult,
+  PublicStatus, PublicReplayResult, PublicAlert, PublicTriggerResult, ExplainRequest, ExplainResult,
 } from "./types";
 
 /** Error carrying the backend's HTTP status and a human-readable detail (FastAPI `detail`, string or structured). */
@@ -56,6 +56,7 @@ export const api = {
   deleteSbom: (id: string) => req<{ deleted: string }>("DELETE", `/api/sboms/${id}`),
   compareMitigations: (r: { scenario_id: string; trials: number; seed: number; reactive?: ReactiveCfg | null; preventive_controls?: string[] | null; entry_override?: EntryPoint[] | null; rank_controls?: boolean }) =>
     req<CompareResult>("POST", "/api/mitigations/compare", r),
+  explain: (r: ExplainRequest) => req<ExplainResult>("POST", "/api/explain", r),
   mlStatus: () => req<MlStatus>("GET", "/api/ml/models/status"),
   mlTrain: (contamination: number) => req<{ trained: boolean; contamination: number }>("POST", "/api/ml/models/train", { contamination }),
   mlGenerate: (b: { seed: number; windows?: number; attacks: { component_id: string; category: string; intensity?: number }[] }) =>

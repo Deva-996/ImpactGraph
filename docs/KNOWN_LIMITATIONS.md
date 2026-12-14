@@ -2,13 +2,13 @@
 
 - **Synthetic data only.** 107-node network and all probabilities/effectiveness/cost values are hypothetical assumptions; results are
   model outputs, not measured risk. No RVCE data is included.
-- **Coarse time model.** 1 attack hop = 1 step; detection is a deterministic trigger (+ optional assumed probability); no ML.
+- **Coarse time model.** 1 attack hop = 1 step; detection is a deterministic trigger (+ optional assumed probability). The ML detection (Milestone 6) only proposes alerts; it does not drive the time model.
 - **Sampling error only.** Confidence intervals reflect Monte Carlo variance, not parameter uncertainty.
 - **Results in memory.** Stored simulation runs live in the backend process and vanish on restart (SBOM imports persist as JSON
   under `IMPACTGRAPH_DATA_DIR`, default `backend/data_store`).
 - **Sample SBOMs are hand-authored** in Syft/CycloneDX layout (Syft was not available); one dependency is intentionally unresolved.
   Vulnerability scanning (OSV) is not integrated.
-- **Frontend bundle ≈ 1 MB** (no code-splitting); Vite warns about chunk size. Not a functional problem.
+- **Frontend bundle:** pages are code-split since Milestone 8 (initial chunk ≈ 165 kB); the Cytoscape and Recharts chunks are still ≈ 400–460 kB each and load with the first page that needs them.
 - **Backend-unavailable state** was verified by request interception in the browser smoke test, not by killing a live backend.
 - **Smoke test needs a local Edge/Chrome** (puppeteer-core, no browser download); it is not part of the backend pytest suite.
 - **Single user, no auth.** CORS is limited to loopback origins (plus `IMPACTGRAPH_CORS_ORIGINS`). Not hardened for deployment;
@@ -29,3 +29,12 @@
   `curl http://127.0.0.1:8000/api/ml/models/status`; a 404 means stale code, so stop that process (or use another port, e.g. `--port 8010` with `IMPACTGRAPH_API=http://127.0.0.1:8010`).
 - The demo walkthrough script and smoke suite were verified on a freshly started backend/frontend on ports 8010/5180 with empty data and model directories.
 - Real RVCE data would be required for: calibrated probabilities, real telemetry, unseen-node ML evaluation (see PROJECT_SPEC and ML_DETECTION).
+
+## Explainability and hardening (Milestone 8)
+- Explanations describe the simulation model, not a real network. The access/vulnerability split per hop is a proportional attribution of
+  the noisy-OR, not a causal or Shapley decomposition.
+- The recommended cut-set comes from a greedy heuristic over links seen in the baseline run (max 12 candidates, 4 cuts); it is not guaranteed minimal.
+- "Cutting" a link is modelled as blocking every attack transition over it (p = 0); the "In practice" hints are fixed guidance text per relationship type.
+- The 413 body-size guard uses `Content-Length`; a chunked upload without that header is not size-checked before parsing.
+- The model-file integrity check detects foreign or tampered files in the model directory. It does not stop an attacker who can write both
+  the model and its `.sha256` sidecar.

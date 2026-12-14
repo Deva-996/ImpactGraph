@@ -4,12 +4,14 @@ from __future__ import annotations
 import os
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from impactgraph import __version__
-from . import routes_mitigation, routes_ml, routes_ml_public, routes_sbom
+from .limits import MAX_UPLOAD_BYTES, heavy
+from . import routes_explain, routes_mitigation, routes_ml, routes_ml_public, routes_sbom
 from .state import MAX_STORED as _MAX_STORED, RESULTS as _RESULTS, _bundle
 from impactgraph.continuity import check_continuity
 from impactgraph.graph import summarize
@@ -22,7 +24,19 @@ app = FastAPI(title="ImpactGraph API", version=__version__)
 app.add_middleware(CORSMiddleware, allow_origin_regex=r"^http://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$",
                    allow_origins=[o for o in os.environ.get("IMPACTGRAPH_CORS_ORIGINS", "").split(",") if o],
                    allow_methods=["*"], allow_headers=["*"])
+
+
+@app.middleware("http")
+async def limit_upload_size(request: Request, call_next):
+    """Reject oversized request bodies early (Content-Length based; protects the SBOM upload and the ML record endpoints)."""
+    cl = request.headers.get("content-length")
+    if request.method in ("POST", "PUT") and cl and cl.isdigit() and int(cl) > MAX_UPLOAD_BYTES:
+        return JSONResponse({"detail": f"Request body too large (limit {MAX_UPLOAD_BYTES} bytes)"}, status_code=413)
+    return await call_next(request)
+
+
 app.include_router(routes_sbom.router)
+app.include_router(routes_explain.router)
 app.include_router(routes_mitigation.router)
 app.include_router(routes_ml.router)
 app.include_router(routes_ml_public.router)
@@ -97,7 +111,8 @@ def controls():
 def run(cfg: SimulationConfig):
     sc = _scenario_or_404(cfg.scenario_id)
     try:
-        res = run_simulation(_bundle().graph, sc, cfg).model_dump(mode="json")
+        with heavy():
+            res = run_simulation(_bundle().graph, sc, cfg).model_dump(mode="json")
     except ValueError as e:
         raise HTTPException(422, str(e))
     _RESULTS[res["simulation_id"]] = res
@@ -153,7 +168,8 @@ def compare_runs(req: CompareRequest):
     g = _bundle().graph
     base = SimulationConfig(scenario_id=req.scenario_id, trials=req.trials, seed=req.seed)
     try:
-        out = compare(g, sc, base, req.variants or default_variants(g, sc))
+        with heavy():
+            out = compare(g, sc, base, req.variants or default_variants(g, sc))
     except ValueError as e:
         raise HTTPException(422, str(e))
     if not req.include_results:

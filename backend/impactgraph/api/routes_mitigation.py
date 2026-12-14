@@ -4,6 +4,7 @@ from impactgraph.continuity import evaluate_cut
 from impactgraph.simulation import SimulationConfig, compare_strategies, get_scenario, rank_controls
 from impactgraph.simulation.reactive import BUILTIN_ACTIONS, KIND_BY_CONTROL_TYPE
 
+from .limits import heavy
 from .schemas import AdmissibilityRequest, MitigationCompareRequest
 from .state import _bundle
 
@@ -32,9 +33,10 @@ def mitigations_compare(req: MitigationCompareRequest):
         raise HTTPException(404, f"Unknown scenario {req.scenario_id}")
     base = SimulationConfig(scenario_id=req.scenario_id, trials=req.trials, seed=req.seed, entry_override=req.entry_override)
     try:
-        out = compare_strategies(b.graph, sc, base, req.reactive, req.preventive_controls)
-        if req.rank_controls:
-            out["control_ranking"] = rank_controls(b.graph, sc, base, req.reactive)
+        with heavy():
+            out = compare_strategies(b.graph, sc, base, req.reactive, req.preventive_controls)
+            if req.rank_controls:
+                out["control_ranking"] = rank_controls(b.graph, sc, base, req.reactive)
     except ValueError as e:
         raise HTTPException(422, str(e))
     return out

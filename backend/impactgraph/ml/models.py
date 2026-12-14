@@ -16,6 +16,7 @@ import sklearn
 from sklearn.ensemble import IsolationForest, RandomForestClassifier
 from sklearn.metrics import (confusion_matrix, precision_recall_fscore_support, roc_auc_score)
 
+from impactgraph.integrity import verify_digest, write_digest
 from .features import CLASSES, FEATURES, NORMAL, Preprocessor, node_class, raw_matrix
 from .telemetry import generate_training_set
 
@@ -71,6 +72,7 @@ def train_models(graph, seed: int = 1234, contamination: float = DEFAULT_CONTAMI
     d = model_dir()
     d.mkdir(parents=True, exist_ok=True)
     joblib.dump({"pre": pre, "iso": iso, "rf": rf, "meta": meta}, d / "ml_models.joblib")
+    write_digest(d / "ml_models.joblib")
     (d / "ml_meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return meta
 
@@ -101,6 +103,8 @@ _cache: dict = {"path": None, "mtime": None, "bundle": None}
 def load_models(graph=None, auto_train: bool = True):
     """Load persisted models (joblib; only load files this application wrote). Trains with defaults if none exist."""
     f = model_dir() / "ml_models.joblib"
+    if f.exists() and not verify_digest(f):  # missing/mismatching digest: never unpickle; retrain (or report untrained)
+        f.unlink()
     if not f.exists():
         if not auto_train or graph is None:
             return None
@@ -117,6 +121,9 @@ def status() -> dict:
         return {"loaded": False, "trained": False, "model_dir": str(model_dir()), "features": FEATURES, "classes": CLASSES,
                 "provenance": PROVENANCE}
     b = load_models()
+    if b is None:  # file failed the integrity check and was discarded
+        return {"loaded": False, "trained": False, "model_dir": str(model_dir()), "features": FEATURES, "classes": CLASSES,
+                "provenance": PROVENANCE, "note": "model file failed its integrity check and was discarded; it will be retrained on next use"}
     m = b["meta"]
     return {"loaded": True, "trained": True, "model_dir": str(model_dir()), **{k: m[k] for k in
             ("version", "trained_at", "seed", "contamination", "n_train", "n_test", "features", "classes", "sklearn_version",

@@ -58,6 +58,7 @@ export const CY_STYLE: any[] = [
   { selector: "node.pathnode", style: { "border-color": PATH, "border-width": 4, "border-style": "solid", "underlay-color": PATH, "underlay-opacity": 0.3, "underlay-padding": 6, opacity: 1 } },
   { selector: "edge.pathedge", style: { "line-color": PATH, "target-arrow-color": PATH, width: 3.5, opacity: 1, "z-index": 30 } },
   { selector: "edge.trav", style: { "line-color": INK.danger, "target-arrow-color": INK.danger, opacity: 0.9, width: "data(tw)" } },
+  { selector: "edge.cutedge", style: { "line-color": INK.ok, "target-arrow-color": INK.ok, "line-style": "dashed", width: 4, opacity: 1, "z-index": 40 } },
   { selector: "edge.stepedge", style: { "line-color": INK.danger, "target-arrow-color": INK.danger, opacity: 1, width: 3, "z-index": 25 } },
   { selector: ":selected", style: { "overlay-color": INK.accent, "overlay-opacity": 0.25, "overlay-padding": 6 } },
 ];

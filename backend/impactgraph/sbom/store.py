@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,10 @@ from impactgraph.models import NormalizedDataset
 from .importer import SBOMImportError, apply_sbom
 from .models import SBOMRecord
 from .parser import SBOMValidationError, parse_cyclonedx
+
+
+_ID_RE = re.compile(r"^sbom-[0-9a-f]{12}$")
+MAX_COMPONENTS = int(os.environ.get("IMPACTGRAPH_MAX_SBOM_COMPONENTS", "5000"))
 
 
 def data_dir() -> Path:
@@ -33,11 +38,15 @@ def list_records() -> list[SBOMRecord]:
 
 
 def get_record(sbom_id: str) -> SBOMRecord | None:
+    if not _ID_RE.match(sbom_id):
+        return None
     p = data_dir() / f"{sbom_id}.json"
     return SBOMRecord.model_validate_json(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
 def delete_record(sbom_id: str) -> bool:
+    if not _ID_RE.match(sbom_id):
+        return False
     p = data_dir() / f"{sbom_id}.json"
     if p.exists():
         p.unlink()
@@ -64,6 +73,9 @@ def merged_dataset(base: NormalizedDataset) -> NormalizedDataset:
 
 def import_sbom(base: NormalizedDataset, doc: Any, application_id: str | None, filename: str | None = None) -> tuple[SBOMRecord, bool]:
     """Validate, normalize, integrate and persist. Returns (record, already_imported)."""
+    ncomp = len(doc.get("components", [])) if isinstance(doc, dict) and isinstance(doc.get("components"), list) else 0
+    if ncomp > MAX_COMPONENTS:
+        raise SBOMImportError(f"SBOM has {ncomp} components (limit {MAX_COMPONENTS}; set IMPACTGRAPH_MAX_SBOM_COMPONENTS to raise it)")
     nsbom = parse_cyclonedx(doc)  # raises SBOMValidationError
     digest = hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":")).encode() + (application_id or "").encode()).hexdigest()
     sbom_id = "sbom-" + digest[:12]

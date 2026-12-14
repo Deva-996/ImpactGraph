@@ -7,7 +7,7 @@ and compare preventive/reactive mitigations. See [CLAUDE.md](CLAUDE.md) and [doc
 > **All bundled data is SYNTHETIC and HYPOTHETICAL. It is not RVCE infrastructure.** Probabilities and control
 > effectiveness values are modelling assumptions, not measurements.
 
-**Status:** FROZEN prototype (Milestone 7 = release freeze; 201 backend tests, 86 browser smoke checks). Milestones 1-6 done (M6 = ML anomaly detection + attack classification feeding alerts into the existing scenarios, see [docs/ML_DETECTION.md](docs/ML_DETECTION.md); trained on SYNTHETIC data only). Earlier: Milestones 1-5 (M5 = validation, reset, demo; see [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md), [docs/FINAL_TEST_REPORT.md](docs/FINAL_TEST_REPORT.md), [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)). Earlier: Milestones 1-3: foundation, 4 attack scenarios, Monte Carlo engine, CycloneDX SBOM import, time-based reactive
+**Status:** prototype, Milestone 8 (explainable attack analysis + hardening; see [docs/EXPLAINABILITY.md](docs/EXPLAINABILITY.md)); 248 backend tests. Milestone 7 was the release freeze (86 browser smoke checks). Milestones 1-6 done (M6 = ML anomaly detection + attack classification feeding alerts into the existing scenarios, see [docs/ML_DETECTION.md](docs/ML_DETECTION.md); trained on SYNTHETIC data only). Earlier: Milestones 1-5 (M5 = validation, reset, demo; see [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md), [docs/FINAL_TEST_REPORT.md](docs/FINAL_TEST_REPORT.md), [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)); Milestones 1-3: foundation, 4 attack scenarios, Monte Carlo engine, CycloneDX SBOM import, time-based reactive
 containment, availability/continuity analysis and five-strategy mitigation comparison (see
 [docs/SIMULATION_MODEL.md](docs/SIMULATION_MODEL.md)), plus Milestone 4: a React + Vite + TypeScript + Cytoscape.js dashboard in
 `frontend/` (see [frontend/README.md](frontend/README.md) and [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)).
@@ -53,7 +53,7 @@ python -m uvicorn impactgraph.api.main:app --reload
 Endpoints: `GET /health`, `/api/dataset`, `/api/graph`, `/api/nodes/{id}`, `/api/continuity`, `/api/scenarios`, `/api/scenarios/{id}`,
 `/api/controls`, `POST /api/simulations/run`, `GET /api/simulations/{id}`, `POST /api/simulations/compare`,
 `POST /api/sboms/upload`, `GET /api/sboms`, `GET /api/sboms/{id}`, `DELETE /api/sboms/{id}`, `POST /api/mitigations/compare`,
-`POST /api/mitigations/admissibility`, `GET /api/reactive-actions`.
+`POST /api/mitigations/admissibility`, `GET /api/reactive-actions`, `POST /api/explain`.
 Example body: `{"scenario_id": "sc-student-device", "trials": 2000, "seed": 42, "control_set": "baseline", "extra_controls": []}`.
 
 ## Run the dashboard (two terminals)
@@ -76,6 +76,21 @@ Production-style build: `npm run build` then `npm run preview` (port 4173). Set 
 UI: sidebar **Reset demo state...** (asks for confirmation). CLI: `python -m impactgraph.cli sbom-reset` (lists) / `--yes` (removes).
 API: `DELETE /api/sboms?confirm=true` and `DELETE /api/simulations?confirm=true`. Nothing is removed without confirmation.
 Browser smoke test: `cd frontend; npm run smoke -- http://localhost:5173` (needs Edge/Chrome; set `BROWSER` to its path if not auto-found).
+
+## Explainable attack analysis (Milestone 8)
+
+Dashboard: **Explain Attack** page. API: `POST /api/explain` with `{"scenario_id": "sc-student-device", "trials": 2000, "seed": 42}`.
+It explains why the simulated attack spread (entry points, the most frequent paths, and what made each hop succeed: inherited access vs
+vulnerability vs missing controls). It also says why specific links should be cut: each candidate link is re-simulated with the same seed
+and blocked, and a greedy search builds a small cut-set that keeps every essential-service rule intact. The output includes leave-one-out
+evidence and the residual risk. No language model is involved; every figure is reproducible. See [docs/EXPLAINABILITY.md](docs/EXPLAINABILITY.md).
+
+## Limits and hardening
+
+Simulation-class endpoints run at most `IMPACTGRAPH_MAX_HEAVY` (default 2) at a time; extra requests get HTTP 429. Request bodies over
+`IMPACTGRAPH_MAX_UPLOAD_BYTES` (default 10 MB) get HTTP 413. SBOMs over `IMPACTGRAPH_MAX_SBOM_COMPONENTS` (default 5000) are rejected.
+Trained model files are loaded only when their `.sha256` sidecar (written at save time) matches. Older model files without one are
+discarded and retrained automatically.
 
 ## ML detection (Milestone 6)
 

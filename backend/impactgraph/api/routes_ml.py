@@ -13,6 +13,7 @@ from impactgraph.ml.telemetry import generate_telemetry
 from impactgraph.simulation import SimulationConfig, get_scenario, run_simulation
 from impactgraph.simulation.reactive import ReactiveConfig
 from impactgraph.simulation.schemas import EntryPoint
+from .limits import heavy
 from .state import MAX_STORED, RESULTS, _bundle
 
 router = APIRouter(prefix="/api/ml", tags=["ml"])
@@ -153,7 +154,8 @@ def alert_trigger(alert_id: str, req: TriggerRequest):
                            entry_override=[EntryPoint(node=al["component_id"], initial_probability=p0,
                                                       rationale=f"ML alert {alert_id} (user-confirmed); probability from scenario definition, not ML confidence")])
     try:
-        res = run_simulation(b.graph, sc, cfg).model_dump(mode="json")
+        with heavy():
+            res = run_simulation(b.graph, sc, cfg).model_dump(mode="json")
     except ValueError as e:
         raise HTTPException(422, str(e))
     RESULTS[res["simulation_id"]] = res
