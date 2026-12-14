@@ -8,13 +8,12 @@ const Explorer = lazy(() => import("./pages/Explorer"));
 const Simulator = lazy(() => import("./pages/Simulator"));
 const SupplyChain = lazy(() => import("./pages/SupplyChain"));
 const Mitigation = lazy(() => import("./pages/Mitigation"));
-const Explain = lazy(() => import("./pages/Explain"));
 const MlDetection = lazy(() => import("./pages/MlDetection"));
 import { Landing, Mark, NotFound } from "./pages/Landing";
 import NetworkBackdrop from "./components/NetworkBackdrop";
 
 const PAGES = [
-  ["overview", "Overview"], ["explorer", "Network Explorer"], ["simulator", "Attack Simulator"], ["supply", "Supply Chain"], ["mitigation", "Mitigation & Risk"], ["explain", "Explain Attack"], ["ml", "ML Detection"],
+  ["overview", "Overview"], ["explorer", "Network Explorer"], ["simulator", "Attack Simulator"], ["supply", "Supply Chain"], ["mitigation", "Mitigation & Risk"], ["ml", "ML Detection"],
 ] as const;
 type PageId = (typeof PAGES)[number][0];
 
@@ -25,7 +24,6 @@ const ICONS: Record<PageId, JSX.Element> = {
   simulator: <><circle cx="12" cy="12" r="2" /><circle cx="12" cy="12" r="6" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></>,
   supply: <><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></>,
   mitigation: <><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" /><path d="M9 12l2 2 4-4" /></>,
-  explain: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.5v.01" /></>,
   ml: <><path d="M4 18V9M10 18V5M16 18v-7M22 18H2" /><circle cx="19" cy="6" r="2" /></>,
 };
 
@@ -76,7 +74,6 @@ This removes ${boms.length} imported SBOM(s) (${imported} imported graph nodes) 
         {page === "simulator" && <Simulator handoff={handoff} />}
         {page === "supply" && <SupplyChain go={go} />}
         {page === "mitigation" && <Mitigation />}
-        {page === "explain" && <Explain />}
         {page === "ml" && <MlDetection />}
         </Suspense>
       </main>

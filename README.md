@@ -7,7 +7,7 @@ and compare preventive/reactive mitigations. See [CLAUDE.md](CLAUDE.md) and [doc
 > **All bundled data is SYNTHETIC and HYPOTHETICAL. It is not RVCE infrastructure.** Probabilities and control
 > effectiveness values are modelling assumptions, not measurements.
 
-**Status:** prototype, Milestone 8 (explainable attack analysis + hardening; see [docs/EXPLAINABILITY.md](docs/EXPLAINABILITY.md)); 248 backend tests. Milestone 7 was the release freeze (86 browser smoke checks). Milestones 1-6 done (M6 = ML anomaly detection + attack classification feeding alerts into the existing scenarios, see [docs/ML_DETECTION.md](docs/ML_DETECTION.md); trained on SYNTHETIC data only). Earlier: Milestones 1-5 (M5 = validation, reset, demo; see [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md), [docs/FINAL_TEST_REPORT.md](docs/FINAL_TEST_REPORT.md), [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)); Milestones 1-3: foundation, 4 attack scenarios, Monte Carlo engine, CycloneDX SBOM import, time-based reactive
+**Status:** prototype, Milestone 8 (explainable attack analysis + hardening; see [docs/EXPLAINABILITY.md](docs/EXPLAINABILITY.md)); 250 backend tests. Milestone 7 was the release freeze (86 browser smoke checks). Milestones 1-6 done (M6 = ML anomaly detection + attack classification feeding alerts into the existing scenarios, see [docs/ML_DETECTION.md](docs/ML_DETECTION.md); trained on SYNTHETIC data only). Earlier: Milestones 1-5 (M5 = validation, reset, demo; see [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md), [docs/FINAL_TEST_REPORT.md](docs/FINAL_TEST_REPORT.md), [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)); Milestones 1-3: foundation, 4 attack scenarios, Monte Carlo engine, CycloneDX SBOM import, time-based reactive
 containment, availability/continuity analysis and five-strategy mitigation comparison (see
 [docs/SIMULATION_MODEL.md](docs/SIMULATION_MODEL.md)), plus Milestone 4: a React + Vite + TypeScript + Cytoscape.js dashboard in
 `frontend/` (see [frontend/README.md](frontend/README.md) and [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)).
@@ -77,13 +77,15 @@ UI: sidebar **Reset demo state...** (asks for confirmation). CLI: `python -m imp
 API: `DELETE /api/sboms?confirm=true` and `DELETE /api/simulations?confirm=true`. Nothing is removed without confirmation.
 Browser smoke test: `cd frontend; npm run smoke -- http://localhost:5173` (needs Edge/Chrome; set `BROWSER` to its path if not auto-found).
 
-## Explainable attack analysis (Milestone 8)
+## Explainable decision support (Milestone 8)
 
-Dashboard: **Explain Attack** page. API: `POST /api/explain` with `{"scenario_id": "sc-student-device", "trials": 2000, "seed": 42}`.
-It explains why the simulated attack spread (entry points, the most frequent paths, and what made each hop succeed: inherited access vs
-vulnerability vs missing controls). It also says why specific links should be cut: each candidate link is re-simulated with the same seed
-and blocked, and a greedy search builds a small cut-set that keeps every essential-service rule intact. The output includes leave-one-out
-evidence and the residual risk. No language model is involved; every figure is reproducible. See [docs/EXPLAINABILITY.md](docs/EXPLAINABILITY.md).
+Dashboard: **Attack Simulator**. After a run, the **Operator decision support** panel explains the run for a human operator. It covers
+why the attack started (entry points, weak points), how it spreads (hop by hop: inherited access vs vulnerability vs missing controls),
+and why each link in the containment plan should be cut. Each link is re-simulated cut, with the same seed; the panel reports what that
+protects, the paired evidence, and a priority order that keeps every essential-service rule intact. It also lists the attack routes the
+plan does not cover and the links that must not be cut. The operator ticks the links to cut, tests that decision in the engine, and
+exports a decision record. API: `POST /api/explain` (`review_links` = the plan's links). No language model is involved; every figure is
+reproducible. See [docs/EXPLAINABILITY.md](docs/EXPLAINABILITY.md).
 
 ## Limits and hardening
 

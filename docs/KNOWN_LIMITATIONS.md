@@ -34,7 +34,10 @@
 - Explanations describe the simulation model, not a real network. The access/vulnerability split per hop is a proportional attribution of
   the noisy-OR, not a causal or Shapley decomposition.
 - The recommended cut-set comes from a greedy heuristic over links seen in the baseline run (max 12 candidates, 4 cuts); it is not guaranteed minimal.
-- "Cutting" a link is modelled as blocking every attack transition over it (p = 0); the "In practice" hints are fixed guidance text per relationship type.
+- "Cutting" a link is modelled as blocking every attack transition over it (p = 0) for the whole run; the "In practice" hints are fixed guidance text per relationship type.
+- The decision-support panel analyses the attack before containment. The reactive plan blocks its links only after detection, so the two sets of numbers answer different questions (both are shown).
+- With a large containment plan (~140-200 links), only the top 20 plan links are re-simulated one by one; the rest are ranked by usage metrics only.
+- The decision record is a local JSON download; it is not stored or signed by the server.
 - The 413 body-size guard uses `Content-Length`; a chunked upload without that header is not size-checked before parsing.
 - The model-file integrity check detects foreign or tampered files in the model directory. It does not stop an attacker who can write both
   the model and its `.sha256` sidecar.

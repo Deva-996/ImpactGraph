@@ -92,3 +92,34 @@ def test_explain_api():
     assert body["headline"] and len(body["recommended_cuts"]) <= 2 and body["method"] and body["caveats"]
     assert client.post("/api/explain", json={"scenario_id": "nope"}).status_code == 404
     assert client.post("/api/explain", json={"scenario_id": "sc-student-device", "trials": 50}).status_code == 422
+
+
+def test_plan_review_mode_explains_the_containment_plan(bundle):
+    """With review_links (the simulator's containment plan), priorities come only from the plan; uncovered routes are reported."""
+    from impactgraph.simulation import ReactiveConfig, run_simulation
+    g = bundle.graph
+    sc = get_scenario(bundle.dataset, "sc-student-device")
+    res = run_simulation(g, sc, SimulationConfig(scenario_id=sc.id, trials=600, seed=7, reactive=ReactiveConfig()))
+    plan = sorted({k for a in res.reactive["actions"] for k in a["blocked_relationships"]})
+    r = explain(g, sc, SimulationConfig(scenario_id=sc.id, trials=600, seed=7), review_links=plan, max_candidates=12, max_cuts=4)
+    rv = r["review"]
+    assert rv["mode"] and rv["links_in_plan"] == len(plan)
+    assert rv["used_by_attacker"] + len(rv["unused_by_attacker"]) == len(plan)
+    assert all(c["edge_id"] in plan for c in r["recommended_cuts"])
+    assert all(not l["in_plan"] and l["edge_id"] not in plan for l in rv["not_in_plan"])
+    for c in r["recommended_cuts"]:
+        e = c["paired_evidence"]
+        assert e["trials_more_compromised"] == 0  # common random numbers: a cut never enlarges a trial's compromise set
+        assert e["trials_fewer_compromised"] + e["trials_equal"] == e["trials"]
+        assert all(p["after"] < p["before"] for p in c["protects"])
+
+
+def test_impact_share_is_a_fraction_of_total_damage(bundle):
+    from impactgraph.simulation.explain import link_usage
+    sc = get_scenario(bundle.dataset, "sc-vendor-compromise")
+    cfg = SimulationConfig(scenario_id=sc.id, trials=400, seed=5)
+    raw = simulate_raw(bundle.graph, sc, cfg)
+    w, crit, crit_t = _masks(bundle.graph, sc, cfg, raw.node_ids)
+    lu = link_usage(raw, crit_t, w)
+    assert lu["impact"] and all(0 < v <= 1 for v in lu["impact"].values())
+    assert set(lu["critical"]) <= set(lu["traversal"])

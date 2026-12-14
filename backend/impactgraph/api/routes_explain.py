@@ -23,8 +23,9 @@ class ExplainRequest(BaseModel):
     control_set: Literal["none", "baseline"] = "baseline"
     extra_controls: list[str] = Field(default_factory=list)
     entry_override: Optional[list[EntryPoint]] = None
-    max_candidates: int = Field(MAX_CANDIDATES, ge=1, le=30, description="links evaluated by counterfactual cut")
-    max_cuts: int = Field(MAX_CUTS, ge=1, le=8, description="largest recommended cut-set")
+    max_candidates: int = Field(MAX_CANDIDATES, ge=1, le=40, description="links evaluated by counterfactual cut")
+    max_cuts: int = Field(MAX_CUTS, ge=1, le=12, description="largest recommended cut-set")
+    review_links: Optional[list[str]] = Field(None, max_length=1000, description="explain THESE links (e.g. a containment plan's cuts) instead of searching")
 
 
 @router.post("/explain")
@@ -42,6 +43,7 @@ def explain_attack(req: ExplainRequest):
                            extra_controls=req.extra_controls, entry_override=req.entry_override)
     try:
         with heavy():
-            return explain(b.graph, sc, cfg, max_candidates=req.max_candidates, max_cuts=req.max_cuts)
+            return explain(b.graph, sc, cfg, max_candidates=req.max_candidates, max_cuts=req.max_cuts,
+                           review_links=req.review_links)
     except ValueError as e:
         raise HTTPException(422, str(e))

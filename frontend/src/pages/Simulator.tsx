@@ -3,6 +3,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { api } from "../api/client";
 import type { EntryPoint, PathResult, ReactiveCfg, SimRequest, SimResult } from "../api/types";
 import CutLinksAlert from "../components/CutLinks";
+import DecisionSupport from "../components/DecisionSupport";
 import GraphView, { Selection } from "../components/GraphView";
 import { EdgeInspector, NodeInspector } from "../components/Inspector";
 import { Card, Empty, ErrorBox, Spinner, Stat, Tabs, fmtSec, num, pct, useAction } from "../components/ui";
@@ -10,7 +11,7 @@ import { useCore } from "../data";
 import { INK, TOOLTIP } from "../theme";
 
 export const DEFAULT_REACTIVE: ReactiveCfg = { detection_delay: 2, response_delay: 1, isolation_delay: 1, containment_effectiveness: null, detection_probability: 1, trigger: { type: "first_compromise" } };
-type View = "state" | "heat" | "replay" | "path";
+type View = "state" | "heat" | "replay" | "path" | "cuts";
 
 export default function Simulator({ handoff }: { handoff: { scenario_id?: string; entry?: string } | null }) {
   const { graph, scenarios, controls } = useCore();
@@ -26,10 +27,11 @@ export default function Simulator({ handoff }: { handoff: { scenario_id?: string
   useEffect(() => { setPrevSel(candidates.map((c) => c.id)); }, [candidates]);
 
   const [res, setRes] = useState<SimResult>();
+  const [lastReq, setLastReq] = useState<SimRequest>();
   const runA = useAction(async () => {
     const req: SimRequest = { scenario_id: scenarioId, trials, seed, control_set: profile === "none" ? "none" : "baseline", extra_controls: profile === "preventive" ? prevSel : [],
       reactive: reactiveOn ? rc : null, entry_override: entries.length ? entries : null, record_trials: 5 };
-    const r = await api.runSimulation(req); setRes(r); return r;
+    const r = await api.runSimulation(req); setRes(r); setLastReq(req); return r;
   });
   const trialsErr = !Number.isInteger(trials) || trials < 1 || trials > 10000 ? "Trials must be an integer between 1 and 10,000" : seed < 0 || !Number.isInteger(seed) ? "Seed must be a non-negative integer" : null;
   const nodeOpts = useMemo(() => [...graph.nodes].sort((a, b) => a.name.localeCompare(b.name)), [graph]);
@@ -61,7 +63,7 @@ export default function Simulator({ handoff }: { handoff: { scenario_id?: string
           {runA.busy && <Spinner label="Executing on the backend" />}{trialsErr && <span className="tag bad">{trialsErr}</span>}</div>
         {runA.error != null && <div style={{ marginTop: 8 }}><ErrorBox error={runA.error} /></div>}
       </Card>
-      {res ? <Results res={res} /> : !runA.busy && <div style={{ marginTop: 12 }}><Empty>Choose a scenario and click “Run simulation”.</Empty></div>}
+      {res && lastReq ? <Results res={res} req={lastReq} /> : !runA.busy && <div style={{ marginTop: 12 }}><Empty>Choose a scenario and click “Run simulation”.</Empty></div>}
     </>
   );
 }
@@ -86,12 +88,15 @@ export function ReactiveForm({ rc, setRc }: { rc: ReactiveCfg; setRc: (r: Reacti
   );
 }
 
-function Results({ res }: { res: SimResult }) {
+function Results({ res, req }: { res: SimResult; req: SimRequest }) {
   const { graph } = useCore();
   const [view, setView] = useState<View>("state");
   const [tab, setTab] = useState<"nodes" | "paths" | "zones" | "blast" | "reactive" | "availability" | "run">("nodes");
   const [sel, setSel] = useState<Selection>(null);
   const [pathSel, setPathSel] = useState<PathResult | null>(null);
+  const [cutsHL, setCutsHL] = useState<string[]>([]);
+  const graphRef = useRef<HTMLDivElement>(null);
+  const toGraph = () => graphRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   const [trialIdx, setTrialIdx] = useState(0), [step, setStep] = useState(0), [playing, setPlaying] = useState(false);
   const nodes = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
   const edges = useMemo(() => new Map(graph.edges.map((e) => [e.id, e])), [graph]);
@@ -101,7 +106,7 @@ function Results({ res }: { res: SimResult }) {
   const entryIds = useMemo(() => new Set(res.scenario.entry_points.map((e) => e.node)), [res]);
   useEffect(() => {  // default replay trial = the recorded trial with the largest compromise (most informative)
     const st = res.visualization.sample_trials; let best = 0; st.forEach((t, i) => { if (t.compromised_count > st[best].compromised_count) best = i; });
-    setPathSel(null); setStep(0); setTrialIdx(best); setPlaying(false); setSel(null);
+    setPathSel(null); setCutsHL([]); setStep(0); setTrialIdx(best); setPlaying(false); setSel(null);
   }, [res.simulation_id]);
   useEffect(() => { setStep(0); setPlaying(false); }, [trialIdx]);
   const timer = useRef<number>();
@@ -135,9 +140,17 @@ function Results({ res }: { res: SimResult }) {
       for (const n of res.nodes) overlay[n.id] = { cls: pn.has(n.id) ? ["pathnode"] : ["safe"] };
       for (const st of pathSel.steps) edgeClass[st.edge_id] = ["pathedge"];
       dim = true;
+    } else if (view === "cuts") {
+      for (const n of res.nodes) {
+        const p = n.compromise_probability;
+        overlay[n.id] = { cls: [p >= 0.5 ? "comp" : p > 0 ? "exposed" : "safe"], p };
+        if (entryIds.has(n.id)) overlay[n.id].cls!.push("entry");
+      }
+      for (const id of cutsHL) edgeClass[id] = ["cutedge"];
+      dim = true;
     }
     return { overlay, edgeClass, edgeWidth, dim };
-  }, [view, res, trial, step, pathSel, entryIds, nodes]);
+  }, [view, res, trial, step, pathSel, cutsHL, entryIds, nodes]);
 
   const pick = (id: string, kind: "node" | "edge") => setSel({ kind, id });
   const selNode = sel?.kind === "node" ? nodes.get(sel.id) : undefined, selEdge = sel?.kind === "edge" ? edges.get(sel.id) : undefined;
@@ -155,15 +168,19 @@ function Results({ res }: { res: SimResult }) {
         <Stat label="Execution time" value={fmtSec(res.timing.total_seconds)} sub={`${res.timing.ms_per_trial.toFixed(3)} ms/trial · ${res.timing.transitions} transitions`} />
       </div>
       <CutLinksAlert res={res} onPick={(id) => pick(id, "edge")} />
-      <div className="split">
+      <DecisionSupport res={res} req={req} onPick={(id) => { pick(id, "edge"); toGraph(); }}
+        onShowPath={(p) => { setPathSel(p); setView("path"); toGraph(); }} onShowCuts={(ids) => { setCutsHL(ids); setView("cuts"); toGraph(); }} />
+      <div className="split" ref={graphRef}>
         <div className="col">
-          <div className="row"><Tabs tabs={[["state", "Risk state"], ["heat", "Probability heat"], ["replay", "Trial replay"], ["path", "Attack path"]]} value={view} onChange={setView} /></div>
+          <div className="row"><Tabs tabs={[["state", "Risk state"], ["heat", "Probability heat"], ["replay", "Trial replay"], ["path", "Attack path"], ["cuts", "Cuts (decision)"]]} value={view} onChange={setView} /></div>
           {view === "replay" && (trial ? <Card><div className="row"><label className="f" style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>Sample trial<select value={trialIdx} onChange={(e) => setTrialIdx(Number(e.target.value))}>{res.visualization.sample_trials.map((t, i) => <option key={t.trial} value={i}>#{t.trial} ({t.compromised_count} compromised)</option>)}</select></label>
             <button className="btn small" onClick={() => setStep(Math.max(0, step - 1))}>◀</button><button className="btn small" onClick={() => { if (!playing && step >= maxStep) setStep(0); setPlaying(!playing); }}>{playing ? "pause" : "play"}</button><button className="btn small" onClick={() => setStep(Math.min(maxStep, step + 1))}>▶</button>
             <input type="range" min={0} max={maxStep} value={step} onChange={(e) => setStep(Number(e.target.value))} style={{ width: 200 }} /><b>step {step}/{maxStep}</b></div>
             <div className="faint" style={{ marginTop: 4 }}>Real event log from trial #{trial.trial}. Step {step}: {replayEvents.length ? replayEvents.map((e) => nodes.get(e.node)?.name ?? e.node).join(", ") : "no new compromises"}</div>
             {markers.length > 0 && <div style={{ marginTop: 4 }}>{markers.map((m, i) => <span key={i} className={`tag ${m.step <= step ? "acc" : ""}`}>step {m.step}: {m.event}</span>)}</div>}</Card>
             : <Empty>No sample trial (no entry point was compromised in the recorded trials).</Empty>)}
+          {view === "cuts" && <Card>{cutsHL.length ? <span><b>{cutsHL.length} link{cutsHL.length === 1 ? "" : "s"} shown as cut</b> <span className="faint">(dashed green). Use the decision-support panel above to change the selection.</span></span>
+            : <span className="faint">Use “Show these cuts on graph” or “Show my selection on graph” in the decision-support panel.</span>}</Card>}
           {view === "path" && <Card>{pathSel ? <div><b>{pathSel.nodes.map((n) => nodes.get(n)?.name ?? n).join(" → ")}</b><div className="faint">frequency {pathSel.frequency}/{res.summary.trials} ({pct(pathSel.probability, 2)}) · {pathSel.hops} hops · edge types: {pathSel.steps.map((x) => x.rel_type).join(", ")}</div></div> : <span className="faint">Pick an attack path from the “Attack paths” tab below.</span>}</Card>}
           <GraphView data={graph} overlay={overlay} edgeClass={edgeClass} edgeWidth={edgeWidth} dimOthers={dim} selected={sel} onSelect={setSel} height={620} />
           <Legend view={view} />
@@ -197,7 +214,8 @@ function Legend({ view }: { view: View }) {
     {view === "state" && <>{li(INK.danger, "compromised (P ≥ 50%)")}{li(INK.exposed, "exposed (0 < P < 50%)")}{li(INK.safe, "safe (never compromised)")}<span className="li"><span className="sq" style={{ border: `2px solid ${INK.critical}` }} />critical asset</span><span className="li"><span className="sw" style={{ borderColor: INK.danger, width: 20 }} />traversed edge (≥ 8% of the most-used edge; width ∝ frequency)</span></>}
     {view === "heat" && <><span className="li">P(compromise)</span><span className="sq" style={{ width: 120, background: `linear-gradient(90deg, rgb(${INK.heatLow.join(",")}), rgb(${INK.heatHigh.join(",")}))` }} /><span className="li">0 → 100%</span></>}
     {view === "replay" && <>{li(INK.danger, "compromised by this step")}{li(INK.safe, "not (yet) compromised")}<span className="li"><span className="sw" style={{ borderColor: INK.danger, width: 20 }} />edge used</span></>}
-    {view === "path" && <>{li(INK.path, "attack path")}{li(INK.safe, "other")}</>}</div>;
+    {view === "path" && <>{li(INK.path, "attack path")}{li(INK.safe, "other")}</>}
+    {view === "cuts" && <>{li(INK.danger, "compromised (P ≥ 50%)")}{li(INK.exposed, "exposed")}{li(INK.safe, "safe")}<span className="li"><span className="sw" style={{ borderColor: INK.ok, borderTopStyle: "dashed", width: 20 }} />link to cut</span></>}</div>;
 }
 
 function NodeTable({ res, onPick }: { res: SimResult; onPick: (id: string) => void }) {

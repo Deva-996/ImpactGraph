@@ -179,44 +179,89 @@ def explain_hop(raw: RawRun, tidx: int) -> dict:
 # ------------------------------------------------------------------------------------------------ 2. link usage
 
 
-def link_usage(raw: RawRun, crit_or_target: np.ndarray) -> tuple[dict[str, float], dict[str, float], int]:
-    """(critical_path_share per edge, traversal_share per edge, number of trials that reached a critical asset)."""
-    T = raw.comp.shape[0]
+def link_usage(raw: RawRun, crit_or_target: np.ndarray, w: np.ndarray) -> dict:
+    """Per link (edge id), from the recorded attack paths of every trial:
+
+    * ``traversal``: fraction of trials in which the attacker moved over the link;
+    * ``critical``: fraction of the trials that reached a critical asset whose path(s) to it used the link;
+    * ``impact``: share of all simulated damage (criticality-weighted compromises, summed over trials) whose attack path crossed it.
+    """
+    T, N = raw.comp.shape
     edge_of = [t.edge_key for t in raw.table]
+    src_of = [raw.nidx[t.src] for t in raw.table]
     trav: Counter = Counter()
+    crit_c: Counter = Counter()
+    imp: dict[str, float] = {}
+    n_hit, total = 0, 0.0
     for tr in range(T):
-        row = raw.par[tr]
-        used = np.unique(row[row >= 0])
-        trav.update({edge_of[i] for i in used.tolist()})
-    crit_idx = np.nonzero(crit_or_target)[0]
-    hit_trials = np.nonzero(raw.comp[:, crit_idx].any(1))[0] if crit_idx.size else np.array([], dtype=int)
-    on_path: Counter = Counter()
-    for tr in hit_trials.tolist():
-        keys = set()
-        for ni in crit_idx[raw.comp[tr, crit_idx]].tolist():
-            keys.update(edge_of[i] for i in _path(raw, tr, ni))
-        on_path.update(keys)
-    n_hit = int(hit_trials.size)
-    return ({k: c / n_hit for k, c in on_path.items()} if n_hit else {}), {k: c / T for k, c in trav.items()}, n_hit
+        nodes = np.nonzero(raw.comp[tr])[0]
+        if not nodes.size:
+            continue
+        order = sorted(nodes.tolist(), key=lambda i: raw.depth[tr, i])
+        pe: dict[int, frozenset] = {}
+        used: set[str] = set()
+        for ni in order:
+            ti = raw.par[tr, ni]
+            if ti < 0:
+                pe[ni] = frozenset()
+                continue
+            e = edge_of[ti]
+            used.add(e)
+            pe[ni] = pe.get(src_of[ti], frozenset()) | {e}
+            wi = float(w[ni])
+            for k in pe[ni]:
+                imp[k] = imp.get(k, 0.0) + wi
+        total += float(w[nodes].sum())
+        trav.update(used)
+        hits = [ni for ni in order if crit_or_target[ni]]
+        if hits:
+            n_hit += 1
+            crit_c.update(set().union(*(pe[ni] for ni in hits)))
+    return {"traversal": {k: c / T for k, c in trav.items()},
+            "critical": {k: c / n_hit for k, c in crit_c.items()} if n_hit else {},
+            "impact": {k: v / total for k, v in imp.items()} if total else {},
+            "trials_reaching_critical": n_hit}
 
 
 # ------------------------------------------------------------------------------------------------ 3. counterfactual cuts
 
 
 def explain(g, sc: AttackScenario, cfg: SimulationConfig, max_candidates: int = MAX_CANDIDATES, max_cuts: int = MAX_CUTS,
-            min_gain_fraction: float = MIN_GAIN_FRACTION, top_paths: int = 3) -> dict:
+            min_gain_fraction: float = MIN_GAIN_FRACTION, top_paths: int = 3, review_links: list[str] | None = None) -> dict:
+    """Explain the attack and the link cuts.
+
+    ``review_links``: explain THESE links (e.g. the links a containment plan proposes to cut) instead of searching all links.
+    The links the attacker used are evaluated by counterfactual cut and put in priority order; links the attacker never used are
+    listed as such; links the attacker relied on that are NOT in the list are reported separately ("not covered by the plan").
+    Reactive containment is not part of the analysis: it explains the attack before containment, and a cut blocks a link for the
+    whole run."""
     rules = g.graph.get("continuity_rules", [])
     eidx = _edge_index(g)
-    base_cfg = cfg.model_copy(update={"blocked_relationships": list(cfg.blocked_relationships), "enforce_continuity": False})
+    base_cfg = cfg.model_copy(update={"blocked_relationships": list(cfg.blocked_relationships), "enforce_continuity": False,
+                                      "reactive": None})
     raw0 = simulate_raw(g, sc, base_cfg)
     res0 = summarize(raw0)
     w, crit, crit_t = _masks(g, sc, base_cfg, raw0.node_ids)
     m0 = _metrics(raw0, w, crit)
     already = list(base_cfg.blocked_relationships)
 
-    def run(extra: list[str]) -> dict:
+    def run(extra: list[str], with_raw: bool = False):
         r = simulate_raw(g, sc, base_cfg.model_copy(update={"blocked_relationships": already + extra}))
-        return _metrics(r, w, crit)
+        return (_metrics(r, w, crit), r) if with_raw else _metrics(r, w, crit)
+
+    T = raw0.comp.shape[0]
+    p0_nodes = raw0.comp.mean(0)
+    k0 = raw0.comp.sum(1)
+
+    def effects(r: RawRun) -> tuple[list[dict], dict]:
+        """Which components a cut protects (largest weighted drop in P(compromise)) and paired per-trial evidence."""
+        drop = p0_nodes - r.comp.mean(0)
+        order = sorted((i for i in range(len(drop)) if drop[i] > 0.005), key=lambda i: (-drop[i] * w[i], r.node_ids[i]))[:3]
+        prot = [{"node": r.node_ids[i], "name": _name(g, r.node_ids[i]), "criticality": int(g.nodes[r.node_ids[i]]["criticality"]),
+                 "before": float(p0_nodes[i]), "after": float(p0_nodes[i] - drop[i])} for i in order]
+        k1 = r.comp.sum(1)
+        return prot, {"trials": int(T), "trials_fewer_compromised": int((k1 < k0).sum()), "trials_equal": int((k1 == k0).sum()),
+                      "trials_more_compromised": int((k1 > k0).sum())}
 
     # ---- why the attack happened
     entries = []
@@ -249,7 +294,8 @@ def explain(g, sc: AttackScenario, cfg: SimulationConfig, max_candidates: int = 
         if len(paths) >= top_paths:
             break
 
-    crit_share, trav_share, n_hit = link_usage(raw0, crit_t)
+    lu = link_usage(raw0, crit_t, w)
+    crit_share, trav_share, imp_share, n_hit = lu["critical"], lu["traversal"], lu["impact"], lu["trials_reaching_critical"]
     # direction the attacker actually moved over each link (most-used transition on it in the baseline run)
     t_used = np.bincount(raw0.par[raw0.par >= 0], minlength=len(raw0.table)) if len(raw0.table) else np.zeros(0, int)
     attack_dir: dict[str, tuple[str, str]] = {}
@@ -265,19 +311,44 @@ def explain(g, sc: AttackScenario, cfg: SimulationConfig, max_candidates: int = 
         if h["unprotected"]:
             seen_edges.add(t.edge_key)
             weak.append({**_edge_card(g, eidx, t.edge_key, attack_dir), "traversal_share": trav_share[t.edge_key],
+                         "impact_share": imp_share.get(t.edge_key, 0.0),
                          "critical_path_share": crit_share.get(t.edge_key, 0.0), "hop_probability": h["hop_probability"],
                          "dominant_factor": h["dominant_factor"], "explanation": h["explanation"]})
         if len(weak) >= 6:
             break
 
     # ---- candidate links (ranked by how often the attack relied on them)
-    usage = crit_share if crit_share else trav_share
-    usage_basis = "critical_path_share" if crit_share else "traversal_share"
-    cands = [k for k, _ in sorted(usage.items(), key=lambda kv: (-kv[1], kv[0])) if k not in already][:max_candidates]
+    usage = imp_share
+    usage_basis = "impact_share"
+    by_usage = [k for k, _ in sorted(usage.items(), key=lambda kv: (-kv[1], kv[0])) if k not in already]
+    review_mode = review_links is not None
+    review: list[str] = []
+    unused_review: list[str] = []
+    not_evaluated: list[str] = []
+    if review_mode:
+        review = [k for k in dict.fromkeys(review_links) if k in eidx and k not in already]
+        used = sorted((k for k in review if trav_share.get(k, 0.0) > 0),
+                      key=lambda k: (-imp_share.get(k, 0.0), -crit_share.get(k, 0.0), k))
+        unused_review = [k for k in review if trav_share.get(k, 0.0) <= 0]
+        # most damage-carrying links, plus the most-used network connections: cutting one of those can also remove the
+        # network path that other (trust / access) attack steps need, which the damage share alone does not show
+        n_net = max(1, max_candidates // 4)
+        head = used[:max_candidates - n_net]
+        net = sorted((k for k in used if k not in head and eidx[k][2]["type"] == "network_connection"),
+                     key=lambda k: (-trav_share.get(k, 0.0), k))[:n_net]
+        cands = head + net
+        cands += [k for k in used if k not in cands][:max_candidates - len(cands)]
+        not_evaluated = [k for k in used if k not in cands]
+        rset = set(review)
+        cands += [k for k in by_usage if k not in rset][:5]  # relied on by the attacker but not covered by the plan
+    else:
+        cands = by_usage[:max_candidates]
+    in_review = set(review) if review_mode else set(cands)
 
     links = []
     for k in cands:
-        m = run([k])
+        m, r1 = run([k], with_raw=True)
+        protects, paired = effects(r1)
         verdict = evaluate_cut(g, rules, already + [k])
         gain = m0["expected_impact"] - m["expected_impact"]
         card = _edge_card(g, eidx, k, attack_dir)
@@ -287,40 +358,62 @@ def explain(g, sc: AttackScenario, cfg: SimulationConfig, max_candidates: int = 
                       f"{_pct(gain, m0['expected_impact']):.0%}, but it is NOT allowed: {verdict.explanation}")
         elif gain <= 0:
             status = "no_effect"
-            reason = (f"The attack used this link in {usage.get(k, 0):.0%} of the relevant trials, but alternative routes "
+            reason = (f"{imp_share.get(k, 0):.0%} of the simulated damage flowed through this link, but alternative routes "
                       f"absorb it: cutting it alone does not lower expected impact.")
         else:
             status = "candidate"
-            reason = (f"The attack relied on this link in {usage.get(k, 0):.0%} of the relevant trials; cutting it alone lowers expected "
+            reason = (f"{imp_share.get(k, 0):.0%} of all simulated damage flowed through this link and it was on the path to a critical "
+                      f"asset in {crit_share.get(k, 0):.0%} of the trials that reached one; cutting it alone lowers expected "
                       f"impact by {_pct(gain, m0['expected_impact']):.0%} and the chance of reaching a critical asset from "
                       f"{m0['probability_reach_critical']:.0%} to {m['probability_reach_critical']:.0%}. Essential services stay reachable.")
-        links.append({**card, "critical_path_share": crit_share.get(k, 0.0), "traversal_share": trav_share.get(k, 0.0),
+        if (card["rel_type"] == "network_connection" and status != "no_effect"
+                and _pct(gain, m0["expected_impact"]) > imp_share.get(k, 0.0) + 0.02):
+            reason += (" Its effect is larger than the damage routed directly over it because other attack steps (trust, access, "
+                       "management hops) need a network path through this connection.")
+        if protects and status != "no_effect":
+            reason += (" It protects most: " + ", ".join(f"{x['name']} ({x['before']:.0%} -> {x['after']:.0%})" for x in protects) + ".")
+        if status != "no_effect":
+            reason += (f" Evidence: in {paired['trials_fewer_compromised']} of {T} identical trials the cut prevented at least one "
+                       f"compromise; in {paired['trials_more_compromised']} it made things worse.")
+        if review_mode and k not in in_review:
+            reason = "NOT in the containment plan. " + reason
+        links.append({**card, "in_plan": k in in_review, "protects": protects, "paired_evidence": paired,
+                      "impact_share": imp_share.get(k, 0.0), "critical_path_share": crit_share.get(k, 0.0), "traversal_share": trav_share.get(k, 0.0),
                       "solo_cut": {**m, "impact_reduction": gain, "impact_reduction_fraction": _pct(gain, m0["expected_impact"])},
                       "continuity": {"admissible": verdict.admissible, "explanation": verdict.explanation,
                                      "violations": verdict.violations[:5]},
                       "status": status, "reason": reason})
 
-    # ---- greedy admissible cut-set
-    pool = [l["edge_id"] for l in links if l["status"] == "candidate"]
+    # ---- greedy admissible cut-set (lazy evaluation: a link's gain from an earlier round is an upper bound on its gain now,
+    #      which holds when cuts have diminishing returns; with redundant routes it is a heuristic, like greedy itself)
+    pool = [l["edge_id"] for l in links if l["status"] == "candidate" and l["in_plan"]]
+    bound = {l["edge_id"]: l["solo_cut"]["impact_reduction"] for l in links if l["edge_id"] in pool}
     chosen, steps, cur = [], [], m0
-    for _ in range(max_cuts):
-        best = None
-        for k in pool:
-            if k in chosen:
+    fresh: dict[str, tuple[float, dict]] = {k: (bound[k], next(l["solo_cut"] for l in links if l["edge_id"] == k)) for k in pool}
+    while len(chosen) < max_cuts and fresh:
+        accepted = None
+        while fresh:
+            k = min(fresh, key=lambda x: (-fresh[x][0], x))
+            gain_b, m_k = fresh[k]
+            if k in bound:  # stale bound: recompute against the current set (and check continuity for the whole set)
+                if not evaluate_cut(g, rules, already + chosen + [k]).admissible:
+                    del fresh[k]
+                    continue
+                m_k = run(chosen + [k]) if chosen else m_k
+                gain = cur["expected_impact"] - m_k["expected_impact"]
+                del bound[k]
+                fresh[k] = (gain, m_k)
                 continue
-            trial = chosen + [k]
-            if not evaluate_cut(g, rules, already + trial).admissible:
-                continue
-            m = run(trial)
-            gain = cur["expected_impact"] - m["expected_impact"]
-            if best is None or gain > best[1] + 1e-12 or (abs(gain - best[1]) <= 1e-12 and k < best[0]):
-                best = (k, gain, m)
-        if best is None or best[1] < min_gain_fraction * m0["expected_impact"]:
+            accepted = (k, gain_b, m_k)
             break
-        k, gain, m = best
+        if accepted is None or accepted[1] < min_gain_fraction * m0["expected_impact"]:
+            break
+        k, gain, m = accepted
         chosen.append(k)
         steps.append({"edge_id": k, "marginal": m, "marginal_impact_reduction": gain})
         cur = m
+        del fresh[k]
+        bound = {x: fresh[x][0] for x in fresh}  # every remaining value is now an upper bound again
 
     final = cur
     recommended = []
@@ -328,9 +421,11 @@ def explain(g, sc: AttackScenario, cfg: SimulationConfig, max_candidates: int = 
         k = st["edge_id"]
         card = _edge_card(g, eidx, k, attack_dir)
         loo = run([c for c in chosen if c != k]) if len(chosen) > 1 else m0
+        lk = next(l for l in links if l["edge_id"] == k)
         loss = loo["expected_impact"] - final["expected_impact"]
         why = (f"Step {i + 1}: cut {card['attack_from_name']} -> {card['attack_to_name']} ({card['rel_type'].replace('_', ' ')}). "
-               f"{crit_share.get(k, trav_share.get(k, 0)):.0%} of the attacks that reached a critical asset went through it. "
+               f"{imp_share.get(k, 0):.0%} of all simulated damage flowed through it, and it was on the path in "
+               f"{crit_share.get(k, 0):.0%} of the trials that reached a critical asset. "
                f"Added to the previous cuts it removes a further {_pct(st['marginal_impact_reduction'], m0['expected_impact']):.0%} "
                f"of the baseline expected impact.")
         if len(chosen) > 1:
@@ -338,7 +433,14 @@ def explain(g, sc: AttackScenario, cfg: SimulationConfig, max_candidates: int = 
                     + ("so it is doing work the other cuts cannot." if loss > 0 else "so it is largely redundant with the others."))
         why += (" It is not an essential service link, and every hard continuity rule still holds with it cut."
                 f" In practice: {card['in_practice']}.")
-        recommended.append({"order": i + 1, **card, "critical_path_share": crit_share.get(k, 0.0),
+        if card["rel_type"] == "network_connection" and st["marginal_impact_reduction"] / max(m0["expected_impact"], 1e-12) > imp_share.get(k, 0.0) + 0.02:
+            why += (" Its effect is larger than the damage routed directly over it because other attack steps need a network path "
+                    "through this connection.")
+        if lk["protects"]:
+            why += " It protects most: " + ", ".join(f"{x['name']} ({x['before']:.0%} -> {x['after']:.0%} when cut alone)" for x in lk["protects"]) + "."
+        recommended.append({"order": i + 1, **card, "critical_path_share": crit_share.get(k, 0.0), "impact_share": imp_share.get(k, 0.0),
+                            "protects": lk["protects"],
+                            "paired_evidence": lk["paired_evidence"], "solo_cut": lk["solo_cut"],
                             "marginal_impact_reduction": st["marginal_impact_reduction"],
                             "marginal_impact_reduction_fraction": _pct(st["marginal_impact_reduction"], m0["expected_impact"]),
                             "after_this_cut": st["marginal"], "leave_one_out_impact_increase": loss, "explanation": why})
@@ -351,7 +453,17 @@ def explain(g, sc: AttackScenario, cfg: SimulationConfig, max_candidates: int = 
     red = _pct(m0["expected_impact"] - final["expected_impact"], m0["expected_impact"])
 
     rejected = [l for l in links if l["status"] == "rejected_continuity"]
-    if chosen:
+    if review_mode:
+        n_used = len(review) - len(unused_review)
+        headline = (f"In this simulation, '{sc.name}' reaches a critical asset in {m0['probability_reach_critical']:.0%} of "
+                    f"{cfg.trials} trials (before containment). The containment plan lists {len(review)} link{'s' if len(review) != 1 else ''} "
+                    f"to cut; the attacker actually used {n_used} of them. "
+                    + (f"Cutting the {len(chosen)} highest-priority link{'s' if len(chosen) != 1 else ''} below lowers expected impact by "
+                       f"{red:.0%} (critical-asset reach {m0['probability_reach_critical']:.0%} -> {final['probability_reach_critical']:.0%}) "
+                       f"and keeps every essential service flow intact." if chosen else
+                       "No single link in the plan lowers expected impact noticeably on its own: the attack has redundant routes, "
+                       "so the plan only works as a whole or needs preventive controls."))
+    elif chosen:
         headline = (f"In this simulation, '{sc.name}' reaches a critical asset in {m0['probability_reach_critical']:.0%} of "
                     f"{cfg.trials} trials. Cutting {len(chosen)} link{'s' if len(chosen) != 1 else ''} lowers expected impact by "
                     f"{red:.0%} (critical-asset reach {m0['probability_reach_critical']:.0%} -> {final['probability_reach_critical']:.0%}) "
@@ -391,6 +503,12 @@ def explain(g, sc: AttackScenario, cfg: SimulationConfig, max_candidates: int = 
                        "residual_top_paths": residual},
         "not_cut": [{"edge_id": l["edge_id"], "from_name": l["attack_from_name"], "to_name": l["attack_to_name"], "reason": l["reason"]}
                     for l in rejected],
+        "review": {"mode": review_mode, "links_in_plan": len(review), "used_by_attacker": len(review) - len(unused_review),
+                   "unused_by_attacker": [_edge_card(g, eidx, k, attack_dir) for k in unused_review],
+                   "not_evaluated": [{**_edge_card(g, eidx, k, attack_dir), "impact_share": imp_share.get(k, 0.0),
+                                      "critical_path_share": crit_share.get(k, 0.0), "traversal_share": trav_share.get(k, 0.0)}
+                                     for k in not_evaluated],
+                   "not_in_plan": [l for l in links if not l["in_plan"]]},
         "method": METHOD,
         "caveats": CAVEATS,
         "model_notice": res0.model_notice,
