@@ -11,7 +11,7 @@ def test_list_scenarios():
     assert len(r) == 9
     assert c.get("/api/scenarios/sc-student-device").json()["transition_rules"]
     assert c.get("/api/scenarios/nope").status_code == 404
-    assert len(c.get("/api/controls").json()) == 29
+    assert len(c.get("/api/controls").json()) == 30
 
 
 def test_run_and_retrieve_simulation():

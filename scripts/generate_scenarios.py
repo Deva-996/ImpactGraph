@@ -175,19 +175,27 @@ SC.append(dict(
     potential_impact=SAP_IMPACT + ["Altered assessment marks and published results"]))
 
 SC.append(dict(
-    id="sc-bank-fee-api", name="Compromised bank fee-collection API (Kotak)", category="third_party_compromise",
-    description="The bank's fee-collection API (or the bank-side integration account) is compromised and returns forged payment "
-                "confirmations or malicious responses to SAP. The bank branch network itself is assumed separate from the campus LAN.",
-    mitre_techniques=["T1199 Trusted Relationship", "T1565.002 Transmitted Data Manipulation", "T1195 Supply Chain Compromise"],
-    entry_points=[dict(node="api-kotak-fees", initial_probability=0.2), dict(node="ven-kotak-bank", initial_probability=0.1,
-                  rationale="bank-side compromise is rarer")],
+    id="sc-bank-fee-api", name="Compromised on-campus bank systems (Kotak)", category="third_party_compromise",
+    description="Kotak-side systems are compromised: the fee-collection API (forged payment confirmations into SAP), the fee payment page "
+                "students are redirected to (malicious script / credential capture), the corporate banking portal used by the finance office "
+                "(malicious statements/files), or the branch terminals, ATM and card machines that sit on the college network.",
+    mitre_techniques=["T1199 Trusted Relationship", "T1565.002 Transmitted Data Manipulation", "T1189 Drive-by Compromise",
+                      "T1195 Supply Chain Compromise", "T1021 Remote Services"],
+    entry_points=[dict(node="api-kotak-fees", initial_probability=0.2),
+                  dict(node="cld-kotak-payment-page", initial_probability=0.15, rationale="internet-facing page, many users"),
+                  dict(node="cld-kotak-corporate-banking", initial_probability=0.1),
+                  dict(node="bnk-branch-devices", initial_probability=0.2, rationale="ATM/card terminals often run dated, rarely patched OS"),
+                  dict(node="ven-kotak-bank", initial_probability=0.1, rationale="bank-side compromise is rarer")],
     applicable_node_types=ALL_TYPES,
     transition_rules=[VSUP, API_REV, TRUST, ACC, MGMT, AUTH, DATA, HOST_UP, HOST_DOWN, API_FWD, NET_INT],
-    preconditions=["Bank API or its credentials are attacker-controlled", "SAP trusts the API's payment responses"],
-    required_permissions=["Only the API integration with SAP is usable; no network access into campus"],
-    condition_probabilities=dict(vendor_credential=0.5, credential=0.2, admin_credential=0.05, server_compromise=0.8, api_credential=0.5),
-    relevant_control_types=COMMON_CTRL + ["communication_block"], target_assets=SAP_TARGETS + ["api-kotak-fees"],
-    potential_impact=SAP_IMPACT + ["Forged fee-payment confirmations"]))
+    preconditions=["A Kotak-side system or its credentials are attacker-controlled",
+                   "SAP trusts the API's payment responses; students/finance staff trust the bank's pages and files"],
+    required_permissions=["Only the modelled bank relationships are usable; the branch devices reach campus over the college network"],
+    condition_probabilities=dict(vendor_credential=0.5, credential=0.3, admin_credential=0.05, server_compromise=0.8, api_credential=0.5),
+    relevant_control_types=COMMON_CTRL + ["communication_block"],
+    target_assets=SAP_TARGETS + ["api-kotak-fees", "cld-kotak-corporate-banking"],
+    potential_impact=SAP_IMPACT + ["Forged fee-payment confirmations", "Fraudulent transfers from the college's bank account",
+                                   "Theft of students' payment credentials"]))
 
 (OUT / "scenarios.json").write_text(json.dumps(SC, indent=1) + "\n", encoding="utf-8")
 print(len(SC), "scenarios written")

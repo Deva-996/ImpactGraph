@@ -2118,5 +2118,60 @@
   "version": null,
   "ecosystem": null,
   "synthetic": true
+ },
+ {
+  "id": "cld-kotak-payment-page",
+  "name": "Kotak Fee Payment Page",
+  "type": "cloud_service",
+  "subtype": "payment_page",
+  "zone": "z-cloud",
+  "criticality": 4,
+  "description": "Kotak Fee Payment Page",
+  "attributes": {
+   "note": "students are redirected here from the student portal / SAP to pay fees"
+  },
+  "vulnerabilities": [],
+  "purl": null,
+  "version": null,
+  "ecosystem": null,
+  "synthetic": true
+ },
+ {
+  "id": "cld-kotak-corporate-banking",
+  "name": "Kotak Corporate Banking Portal",
+  "type": "cloud_service",
+  "subtype": "corporate_banking",
+  "zone": "z-cloud",
+  "criticality": 5,
+  "description": "Kotak Corporate Banking Portal",
+  "attributes": {
+   "data_classification": "restricted",
+   "note": "used by the finance office for collections, statements and payments"
+  },
+  "vulnerabilities": [],
+  "purl": null,
+  "version": null,
+  "ecosystem": null,
+  "synthetic": true
+ },
+ {
+  "id": "bnk-branch-devices",
+  "name": "Kotak Branch Terminals, ATM & Card Machines",
+  "type": "endpoint_group",
+  "subtype": "bank_branch_device",
+  "zone": "z-bank",
+  "criticality": 4,
+  "description": "Kotak Branch Terminals, ATM & Card Machines",
+  "attributes": {
+   "device_count": 8,
+   "managed": false,
+   "os": "vendor-managed",
+   "note": "bank-managed devices on the college network (assumed: admin block)"
+  },
+  "vulnerabilities": [],
+  "purl": null,
+  "version": null,
+  "ecosystem": null,
+  "synthetic": true
  }
 ]

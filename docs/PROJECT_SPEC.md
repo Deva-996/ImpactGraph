@@ -44,7 +44,7 @@ and `required_dependencies` (essential edges of given types from selected nodes 
 removed_edges, removed_nodes)` lets the future mitigation engine test hypothetical cuts.
 
 ## Synthetic dataset (`data/synthetic_campus`)
-Hypothetical 119-node engineering college (v1.1 adds 12 systems named by the team; their attributes are hypothetical). All probabilities/effectiveness values are assumptions; vulnerability ids are `SYN-*`.
+Hypothetical 122-node engineering college (v1.1 adds 12 systems named by the team; their attributes are hypothetical). All probabilities/effectiveness values are assumptions; vulnerability ids are `SYN-*`.
 Hypothetical per-edge probabilities are placeholders to be documented/calibrated in the Monte Carlo milestone.
 
 ## Known modelling limitations
@@ -102,7 +102,7 @@ See `frontend/README.md`.
 | Category | Content |
 |---|---|
 | Actual software functionality | graph build/validation, Monte Carlo engine, SBOM parsing/import, reactive containment, continuity guard, mitigation comparison, ML training/inference, alerting, dashboard |
-| Synthetic data | the 119-node campus (and its edges, controls, scenarios), sample SBOMs, all ML telemetry |
+| Synthetic data | the 122-node campus (and its edges, controls, scenarios), sample SBOMs, all ML telemetry |
 | Hypothetical assumptions | edge/entry probabilities, control effectiveness/cost/operational impact, delays, impact weights, telemetry baselines and attack signatures |
 | Held-out synthetic ML evaluation | all precision/recall/F1/AUC figures (same generator for train and test; not a benchmark) |
 | Future work needing approved RVCE data | an RVCE `DatasetAdapter`, real telemetry/flow ingestion, calibration/validation of probabilities, evaluation on unseen real components |

@@ -547,7 +547,9 @@
    "cld-quiklrn",
    "cld-bus-tracking",
    "cld-solar-monitoring",
-   "api-kotak-fees"
+   "api-kotak-fees",
+   "cld-kotak-payment-page",
+   "cld-kotak-corporate-banking"
   ],
   "targets_zones": [],
   "targets_relationships": [],
@@ -556,5 +558,22 @@
   "description": "Suspend SAP's mark import / fee API and the website's tracking widget until verified (effectiveness is a HYPOTHETICAL assumption)",
   "implementation_cost": 1,
   "operational_impact": 0.15
+ },
+ {
+  "id": "ctl-seg-bank-branch",
+  "name": "Separate bank branch network from the campus LAN",
+  "type": "network_segmentation",
+  "category": "preventive",
+  "deployed": false,
+  "targets_nodes": [],
+  "targets_zones": [
+   "z-bank"
+  ],
+  "targets_relationships": [],
+  "assumed_effectiveness": 0.85,
+  "parameters": {},
+  "description": "Bank terminals/ATM/card machines on their own VLAN with egress only to the bank (effectiveness is a HYPOTHETICAL assumption)",
+  "implementation_cost": 2,
+  "operational_impact": 0.05
  }
 ]

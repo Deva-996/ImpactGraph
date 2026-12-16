@@ -167,6 +167,7 @@ function Results({ res, req }: { res: SimResult; req: SimRequest }) {
         <Stat label="Devices affected (upper bound)" value={Math.round(s.expected_devices_affected).toLocaleString()} sub={`P(any entry) ${pct(s.probability_any_entry_compromised)}`} />
         <Stat label="Execution time" value={fmtSec(res.timing.total_seconds)} sub={`${res.timing.ms_per_trial.toFixed(3)} ms/trial · ${res.timing.transitions} transitions`} />
       </div>
+      <GivenStarted s={s} />
       <CutLinksAlert res={res} onPick={(id) => pick(id, "edge")} />
       <DecisionSupport res={res} req={req} onPick={(id) => { pick(id, "edge"); toGraph(); }}
         onShowPath={(p) => { setPathSel(p); setView("path"); toGraph(); }} onShowCuts={(ids) => { setCutsHL(ids); setView("cuts"); toGraph(); }} />
@@ -262,4 +263,27 @@ function AvailabilityPanel({ res }: { res: SimResult }) {
     {!c.admissible && <div className="err">{c.explanation}</div>}
     <Card title="Per-service exposure"><div className="faint">{a.definition}</div><table><thead><tr><th>Service</th><th>Crit.</th><th className="num">P(self compromised)</th><th className="num">P(dependency compromised)</th><th className="num">P(potentially affected)</th></tr></thead><tbody>
       {a.per_service.map((s) => <tr key={s.id}><td>{s.name}</td><td>{s.criticality}</td><td className="num">{pct(s.p_self_compromised)}</td><td className="num">{pct(s.p_dependency_compromised)}</td><td className="num">{pct(s.p_potentially_affected)}</td></tr>)}</tbody></table></Card></div>;
+}
+
+/** Same metrics, averaged only over the trials in which the attack actually started (an entry point was compromised). */
+function GivenStarted({ s }: { s: SimResult["summary"] }) {
+  const g = s.given_attack_started;
+  if (!g || !g.trials || g.expected_compromised_components == null) return null;
+  const f = (v: number | null, d = 2) => (v == null ? "–" : v.toFixed(d));
+  return (
+    <div className="card inset" style={{ padding: "10px 14px" }}>
+      <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+        <b>If the attack starts</b>
+        <span className="faint" style={{ fontSize: 12 }}>
+          the attack started in {pct(g.fraction_of_trials)} of trials ({g.trials.toLocaleString()} of {s.trials.toLocaleString()}); the figures above average over all trials, including those with no compromise
+        </span>
+      </div>
+      <div className="grid g4" style={{ marginTop: 8 }}>
+        <Stat label="Compromised components" value={f(g.expected_compromised_components)} sub={`vs ${num(s.expected_compromised_components)} averaged over all trials`} />
+        <Stat label="Beyond the entry points" value={f(g.expected_compromised_excluding_entries)} sub="components the attack spread to" />
+        <Stat label="P(critical asset reached)" value={g.probability_reach_critical_asset == null ? "–" : pct(g.probability_reach_critical_asset)} sub={`vs ${pct(s.probability_reach_critical_asset)} over all trials`} />
+        <Stat label="Expected impact" value={f(g.expected_impact_score, 1)} sub={`vs ${num(s.expected_impact_score, 1)} over all trials`} />
+      </div>
+    </div>
+  );
 }

@@ -27,7 +27,7 @@ Contamination (assumed anomalous share for the Isolation Forest threshold) is co
   random intensity in [0.15, 1] so that weak ("stealthy") samples overlap normal behaviour. 25% of attack samples are placed on node classes where
   that category is *not* natural (so the "no applicable scenario" path is exercised). Every record carries `synthetic: true`.
 - **Split / leakage control:** train (seed 1234, 6,000 samples) and test (independent seed 1234+1,000,003, 3,000 samples) are generated separately;
-  the preprocessor (per-node-class mean/std of log features) is fitted on normal *training* samples only. Caveat: the same 119 node ids appear in both sets
+  the preprocessor (per-node-class mean/std of log features) is fitted on normal *training* samples only. Caveat: the same 122 node ids appear in both sets
   (with different draws), so this measures generalisation over noise, not over unseen nodes.
 - Class mix (training): normal 3,467 · student 888 · faculty 724 · dependency 544 · vendor 377 (deliberately imbalanced).
 
@@ -69,7 +69,7 @@ vendor       30    1    3    1  133
 Most errors are weak attacks classified as normal (dependency and vendor, the rarer classes). The full report is returned by `GET /api/ml/models/status`.
 
 ## Same-node-ID limitation of the evaluation
-Training (seed 1234) and test (independent seed) data are drawn for the **same 119 node ids** (per-node baseline offsets are therefore shared) and by the **same generator**.
+Training (seed 1234) and test (independent seed) data are drawn for the **same 122 node ids** (per-node baseline offsets are therefore shared) and by the **same generator**.
 The test set is held out in the sense of fresh random draws, not of unseen nodes or unseen attack behaviour. The metrics therefore estimate performance on new
 samples of the same synthetic world; they do not show generalisation to other components, other networks or real attacks, and are probably optimistic for real data.
 
@@ -100,7 +100,7 @@ an alert. Controls, trials, seed and reactive containment use the unchanged simu
 and are trained automatically (~3 s) on first use if absent. Only load model files this application wrote (joblib is pickle-based).
 
 ## Example workflow (seed 7; real output of this build)
-Telemetry for 119 components with injected attacks on `stu-ep-byod`, `fac-ep-laptops`, `pkg-log4j-core`, `ven-managed-it` and a student-style attack on `db-lms`
+Telemetry for 122 components with injected attacks on `stu-ep-byod`, `fac-ep-laptops`, `pkg-log4j-core`, `ven-managed-it` and a student-style attack on `db-lms`
 produced 12 alerts: all 5 injected anomalies were flagged and classified correctly (score 0.58-0.69, confidence 0.80-1.00), 7 alerts were false positives on normal components
 (`svc-backup`, `lab-deploy-server`, `svc-vm-cluster`, `app-erp`, `fac-ep-hod`, `stu-ep-laptops`, `cld-email-suite`; consistent with the 5.4% FPR plus benign spikes).
 The four natural-placement alerts recommended their scenarios; `db-lms` got `recommended_scenario = null` (student scenario does not apply to a database).

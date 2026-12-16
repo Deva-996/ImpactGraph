@@ -19,6 +19,7 @@ ZONES = [
  ("z-cloud","Cloud Services",2,"third_party","Externally hosted SaaS / cloud platforms"),
  ("z-software","Software Supply Chain",2,"software","Third-party software packages (SBOM components)"),
  ("z-iot","Campus IoT & Building Systems",1,"internal","Bus GPS trackers, hostel biometric devices, rooftop solar inverters: embedded, rarely patched devices"),
+ ("z-bank","On-campus Bank Branch",2,"internal","Kotak branch terminals, ATM and card machines connected to the college network; managed by the bank"),
 ]
 NODES=[]
 def N(id,name,type,subtype,zone,crit,desc="",vulns=None,purl=None,version=None,eco=None,**attrs):
@@ -167,6 +168,12 @@ N("db-sap","SAP Database (fees & results)","database","dbms","z-services",5,engi
 N("ven-kotak-bank","Kotak Mahindra Bank (on-campus branch)","vendor","bank","z-vendor",4,
   note="branch network assumed separate from the campus LAN; integrates through the fee-payment API")
 N("api-kotak-fees","Kotak Bank Fee Collection API","api","payment_api","z-vendor",5,auth_method="api_key",protocol="https")
+N("cld-kotak-payment-page","Kotak Fee Payment Page","cloud_service","payment_page","z-cloud",4,
+  note="students are redirected here from the student portal / SAP to pay fees")
+N("cld-kotak-corporate-banking","Kotak Corporate Banking Portal","cloud_service","corporate_banking","z-cloud",5,
+  data_classification="restricted",note="used by the finance office for collections, statements and payments")
+N("bnk-branch-devices","Kotak Branch Terminals, ATM & Card Machines","endpoint_group","bank_branch_device","z-bank",4,
+  device_count=8,managed=False,os="vendor-managed",note="bank-managed devices on the college network (assumed: admin block)")
 
 nodes_by_id={n["id"]:n for n in NODES}; assert len(nodes_by_id)==len(NODES)
 
@@ -394,6 +401,20 @@ R("trust","cld-quiklrn","app-sap","SAP trusts imported marks",trust=3)
 R("api_integration","app-sap","api-kotak-fees","fee collection and reconciliation",trust=2,ess=True,req=["api_credential"],proto="https",port=443)
 # Kotak Bank
 R("vendor_supplies","ven-kotak-bank","api-kotak-fees","bank operates the fee-payment API")
+# fee payment page (students redirected from the portal / SAP); payment result comes back through the fee API
+R("vendor_supplies","ven-kotak-bank","cld-kotak-payment-page","bank operates the fee payment page")
+for e in ("stu-ep-laptops","stu-ep-mobiles","stu-ep-byod"):
+    R("access",e,"cld-kotak-payment-page","pay fees","write",trust=2,req=["credential"])
+    R("trust","cld-kotak-payment-page",e,"students trust the bank page they are redirected to (scripts, downloads, credential prompts)",trust=2)
+R("service_dependency","app-student-portal","cld-kotak-payment-page","fee payment redirect")
+R("service_dependency","app-sap","cld-kotak-payment-page","fee payment redirect")
+# corporate banking portal used by the finance office
+R("vendor_supplies","ven-kotak-bank","cld-kotak-corporate-banking","bank operates the corporate banking portal")
+R("access","adm-ep-finance","cld-kotak-corporate-banking","collections, statements, payments","write",trust=5,req=["credential"],ess=True)
+R("trust","cld-kotak-corporate-banking","adm-ep-finance","finance staff open statements/files downloaded from the portal",trust=3)
+# branch devices on the college network, remotely managed by the bank
+link("bnk-branch-devices","core-dist-admin")
+R("management","ven-kotak-bank","bnk-branch-devices","bank remote management of branch devices","admin",trust=3,req=["vendor_credential"])
 
 # ---- controls
 C=[]
@@ -443,7 +464,10 @@ CT("ctl-iot-quarantine","Quarantine compromised IoT devices","endpoint_isolation
    "Disable the switch ports / SIM of affected IoT device groups",zones=["z-iot"],assumed_isolation_delay_hours=1)
 CT("ctl-comm-block-saas","Block integration with compromised SaaS / bank API","communication_block","reactive",False,0.70,
    "Suspend SAP's mark import / fee API and the website's tracking widget until verified",
-   nodes=["cld-quiklrn","cld-bus-tracking","cld-solar-monitoring","api-kotak-fees"])
+   nodes=["cld-quiklrn","cld-bus-tracking","cld-solar-monitoring","api-kotak-fees","cld-kotak-payment-page","cld-kotak-corporate-banking"])
+
+CT("ctl-seg-bank-branch","Separate bank branch network from the campus LAN","network_segmentation","preventive",False,0.85,
+   "Bank terminals/ATM/card machines on their own VLAN with egress only to the bank",zones=["z-bank"])
 
 # ---- continuity rules
 S=lambda **k:k
@@ -479,7 +503,7 @@ COST={"ctl-mfa-vpn":(1,0.05),"ctl-mfa-sso":(2,0.10),"ctl-mfa-privileged":(1,0.05
  "ctl-seg-admin-finance":(3,0.10),"ctl-seg-services-db":(4,0.10),"ctl-acl-dmz-to-core":(2,0.05),"ctl-least-priv-admin":(3,0.15),
  "ctl-least-priv-db":(3,0.10),"ctl-patch-critical-deps":(2,0.05),"ctl-patch-all-deps":(4,0.10),"ctl-patch-edge":(1,0.05),
  "ctl-vendor-restriction":(2,0.15),"ctl-api-auth":(3,0.05),"ctl-detection-soc":(5,0.05),"ctl-response-playbook":(2,0.05),
- "ctl-endpoint-isolation":(3,0.10),"ctl-seg-iot":(2,0.05),"ctl-iot-quarantine":(1,0.05),"ctl-comm-block-saas":(1,0.15),"ctl-vendor-disable":(1,0.10),"ctl-comm-block-api":(1,0.10),"ctl-emergency-containment":(2,0.25)}
+ "ctl-endpoint-isolation":(3,0.10),"ctl-seg-iot":(2,0.05),"ctl-iot-quarantine":(1,0.05),"ctl-comm-block-saas":(1,0.15),"ctl-seg-bank-branch":(2,0.05),"ctl-vendor-disable":(1,0.10),"ctl-comm-block-api":(1,0.10),"ctl-emergency-containment":(2,0.25)}
 for c in C:
     c["implementation_cost"],c["operational_impact"]=COST.get(c["id"],(0,0.0))
 def dump(name,obj): (OUT/name).write_text(json.dumps(obj,indent=1)+"\n",encoding="utf-8")

@@ -154,7 +154,7 @@ def test_import_summary_and_graph_integration(dataset):
     assert s.application == "app-student-portal" and s.unresolved_components and s.warnings
     assert validate_dataset(ds2).ok
     g = build_graph(ds2).graph
-    assert g.number_of_nodes() == len(dataset.nodes) + 50 and len(dataset.nodes) == 119  # base dataset untouched
+    assert g.number_of_nodes() == len(dataset.nodes) + 50 and len(dataset.nodes) == 122  # base dataset untouched
     # direction: application -> package, package -> package
     dep = [e for e in g.out_edges("app-student-portal", keys=True, data=True) if e[3]["type"] == "software_dependency"]
     assert {e[1] for e in dep} >= {"pkg-express", "pkg-lodash", "pkg-npm-axios-0-21-1"}
@@ -207,9 +207,9 @@ def test_import_persists_dedupes_and_merges(dataset):
     rec3, _ = import_sbom(dataset, load(PY), "app-exam-mgmt", "b.json")
     assert [r.seq for r in list_records()] == [1, 2]
     merged = merged_dataset(dataset)
-    assert len(merged.nodes) == 119 + 50 + 11 and validate_dataset(merged).ok
+    assert len(merged.nodes) == 122 + 50 + 11 and validate_dataset(merged).ok
     assert merged.fingerprint() == merged_dataset(dataset).fingerprint()  # deterministic re-application
-    assert delete_record(rec.sbom_id) and len(merged_dataset(dataset).nodes) == 119 + 11
+    assert delete_record(rec.sbom_id) and len(merged_dataset(dataset).nodes) == 122 + 11
 
 
 def test_overlapping_sboms_do_not_duplicate_components(dataset):

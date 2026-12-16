@@ -171,6 +171,29 @@ def _path(raw: RawRun, tr: int, node: int):
     return tuple(reversed(steps))
 
 
+def _given_started(entry_ok, comp, crit, per_trial_n, per_trial_impact, raw: RawRun, T: int) -> dict:
+    """Metrics over only the trials in which at least one entry point was compromised ("if the attack starts").
+
+    The headline figures average over all trials, including those where no entry point was compromised (zero damage);
+    for scenarios with low entry probabilities these conditional figures show how bad an attack is once it happens.
+    """
+    k = int(entry_ok.sum())
+    if k == 0:
+        return {"trials": 0, "fraction_of_trials": 0.0, "expected_compromised_components": None,
+                "expected_compromised_excluding_entries": None, "probability_reach_critical_asset": None,
+                "expected_impact_score": None}
+    idx = np.flatnonzero(entry_ok)
+    own_entries = np.array([sum(1 for e in raw.entries if comp[tr, e[0]] and raw.par[tr, e[0]] == -1) for tr in idx])
+    return {
+        "trials": k, "fraction_of_trials": k / T,
+        "expected_compromised_components": float(per_trial_n[idx].mean()),
+        "expected_compromised_excluding_entries": float((per_trial_n[idx] - own_entries).mean()),
+        "probability_reach_critical_asset": float(comp[idx][:, crit].any(1).mean()) if crit.any() else 0.0,
+        "expected_impact_score": float(per_trial_impact[idx].mean()),
+        "definition": "averages over the trials in which at least one entry point was compromised",
+    }
+
+
 def summarize(raw: RawRun) -> SimulationResult:
     g, sc, cfg, comp, par = raw.g, raw.sc, raw.cfg, raw.comp, raw.par
     T, N = comp.shape
@@ -292,6 +315,7 @@ def summarize(raw: RawRun) -> SimulationResult:
         "risk_definition": "per-node risk_contribution = P(compromise) x impact_weight; sum over nodes equals expected_impact_score. Probability, impact weight and risk are reported separately.",
         "impact_weights_hypothetical": {str(k): v for k, v in weights_cfg.items()},
         "expected_compromised_by_type": {k: round(v, 6) for k, v in sorted(types.items())},
+        "given_attack_started": _given_started(entry_ok, comp, crit, per_trial_n, per_trial_impact, raw, T),
     }
     crit_assets = {"threshold": cfg.critical_threshold, "probability_any": p_any_crit,
                    "per_asset": {ids[i]: float(prob[i]) for i in crit_nodes},

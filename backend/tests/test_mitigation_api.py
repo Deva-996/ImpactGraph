@@ -124,14 +124,14 @@ def test_sbom_upload_list_get_delete_roundtrip():
               "new_nodes", "matched_components", "invalid_relationships", "unresolved_components", "warnings"):
         assert k in s
     assert (s["total_components"], s["direct_dependencies"], s["transitive_dependencies"], s["new_nodes"], s["matched_components"]) == (52, 3, 49, 50, 2)
-    assert d["graph"]["nodes"] == 119 + 50 and not d["already_imported"]
+    assert d["graph"]["nodes"] == 122 + 50 and not d["already_imported"]
     lst = c.get("/api/sboms").json()
     assert [x["sbom_id"] for x in lst] == [d["sbom_id"]] and lst[0]["spec_version"] == "1.5"
     got = c.get(f"/api/sboms/{d['sbom_id']}")
     assert got.status_code == 200 and got.json()["summary"]["total_components"] == 52
     # duplicate upload: no duplicate nodes
     again = upload(sample("sample_nodejs_student_portal.cdx.json")).json()
-    assert again["already_imported"] and again["sbom_id"] == d["sbom_id"] and again["graph"]["nodes"] == 119 + 50 and len(c.get("/api/sboms").json()) == 1
+    assert again["already_imported"] and again["sbom_id"] == d["sbom_id"] and again["graph"]["nodes"] == 122 + 50 and len(c.get("/api/sboms").json()) == 1
     assert c.delete(f"/api/sboms/{d['sbom_id']}").status_code == 200
     assert c.get(f"/api/sboms/{d['sbom_id']}").status_code == 404 and c.delete(f"/api/sboms/{d['sbom_id']}").status_code == 404
     assert c.get("/api/scenarios").status_code == 200 and c.get("/api/controls").status_code == 200  # existing endpoints still served
@@ -186,7 +186,7 @@ def test_invalid_reactive_inputs_rejected(patch):
 
 def test_controls_endpoint_lists_all_with_costs():
     r = c.get("/api/controls").json()
-    assert len(r) == 29 and all("implementation_cost" in x and "operational_impact" in x for x in r)
+    assert len(r) == 30 and all("implementation_cost" in x and "operational_impact" in x for x in r)
     acts = c.get("/api/reactive-actions").json()
     assert {"application_isolation"} <= {a["id"] for a in acts} and len(acts) == 7
     assert {a["kind"] for a in acts} == {"endpoint_isolation", "vendor_account_disable", "communication_block", "emergency_containment", "application_isolation"}
@@ -240,10 +240,10 @@ def test_simulation_listing_and_cors():
 # ---------------------------------------------------------------- explicit demo reset (milestone 5)
 def test_reset_requires_confirmation_and_restores_baseline():
     r = upload(sample("sample_nodejs_student_portal.cdx.json")).json()
-    assert r["graph"]["nodes"] == 119 + 50
+    assert r["graph"]["nodes"] == 122 + 50
     assert c.delete("/api/sboms").status_code == 400 and len(c.get("/api/sboms").json()) == 1  # nothing deleted silently
     out = c.delete("/api/sboms?confirm=true").json()
-    assert out["removed"] == [r["sbom_id"]] and out["graph"] == {"nodes": 119, "edges": 564}
+    assert out["removed"] == [r["sbom_id"]] and out["graph"] == {"nodes": 122, "edges": 583}
     assert c.get("/api/sboms").json() == [] and c.delete("/api/sboms?confirm=true").json()["removed"] == []
 
 

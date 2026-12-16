@@ -1,4 +1,4 @@
-"""Scenario/engine tests against the 119-node synthetic campus graph."""
+"""Scenario/engine tests against the 122-node synthetic campus graph."""
 import math
 
 import pytest
@@ -36,7 +36,7 @@ def test_all_scenarios_run_with_valid_outputs(runs, sid):
     r = runs[sid]
     s = r.summary
     assert s["trials"] == 2000 and s["probability_any_entry_compromised"] > 0
-    assert 0 < s["expected_compromised_components"] < 119
+    assert 0 < s["expected_compromised_components"] < 122
     assert 0 <= s["probability_reach_critical_asset"] <= 1 and 0 < s["expected_impact_fraction"] < 1
     assert all(0 <= n.compromise_probability <= 1 and n.ci95_low <= n.compromise_probability <= n.ci95_high for n in r.nodes)
     assert r.top_paths and r.visualization["edges"] and r.visualization["sample_trials"]
@@ -100,10 +100,23 @@ def test_new_third_party_scenarios_use_only_explicit_relationships(bundle, sid):
             assert t.rel_type != "network_connection"
 
 
-def test_bank_reach_is_limited_to_its_fee_api(bundle):
+def test_bank_reach_follows_its_modelled_relationships(bundle):
     table = build_transition_table(bundle.graph, sc_of(bundle, "sc-bank-fee-api"))
-    assert {t.dst for t in table if t.src == "ven-kotak-bank"} == {"api-kotak-fees"}
+    assert {t.dst for t in table if t.src == "ven-kotak-bank"} == {"api-kotak-fees", "cld-kotak-payment-page",
+                                                                     "cld-kotak-corporate-banking", "bnk-branch-devices"}
     assert {t.dst for t in table if t.src == "api-kotak-fees"} == {"app-sap"}  # forged responses reach only the caller
+    assert {t.dst for t in table if t.src == "cld-kotak-corporate-banking"} == {"adm-ep-finance"}
+    assert {t.dst for t in table if t.src == "cld-kotak-payment-page"} == {"stu-ep-laptops", "stu-ep-mobiles", "stu-ep-byod"}
+    assert any(t.src == "bnk-branch-devices" and t.rel_type == "network_connection" for t in table)  # on the college LAN
+
+
+def test_branch_segmentation_cuts_the_branch_network_route(bundle):
+    sc = sc_of(bundle, "sc-bank-fee-api")
+    run = lambda **kw: run_simulation(bundle.graph, sc, SimulationConfig(scenario_id=sc.id, trials=2000, seed=5, **kw))
+    base, seg = run(), run(extra_controls=["ctl-seg-bank-branch"])
+    p = lambda r, n: next(x.compromise_probability for x in r.nodes if x.id == n)
+    assert p(seg, "core-dist-admin") < p(base, "core-dist-admin")
+    assert seg.summary["expected_impact_score"] < base.summary["expected_impact_score"]
 
 
 def test_iot_and_saas_entry_paths_follow_the_modelled_links(runs):
@@ -224,3 +237,21 @@ def test_scenario_validation_catches_bad_references(dataset):
     ds.scenarios[2].entry_points[0].node = "ext-internet"  # non-applicable type
     errs = validate_dataset(ds).errors
     assert any("unknown entry node 'ghost'" in e for e in errs) and any("ghost2" in e for e in errs) and any("non-applicable" in e for e in errs)
+
+
+def test_given_attack_started_metrics_are_the_conditional_averages(bundle):
+    import numpy as np
+    sc = sc_of(bundle, "sc-bank-fee-api")
+    cfg = SimulationConfig(scenario_id=sc.id, trials=2000, seed=42)
+    s = run_simulation(bundle.graph, sc, cfg).summary
+    g = s["given_attack_started"]
+    assert g["fraction_of_trials"] == pytest.approx(s["probability_any_entry_compromised"])
+    # unconditional mean = P(started) x conditional mean (trials that never started compromise nothing)
+    assert s["expected_compromised_components"] == pytest.approx(g["fraction_of_trials"] * g["expected_compromised_components"])
+    assert s["expected_impact_score"] == pytest.approx(g["fraction_of_trials"] * g["expected_impact_score"])
+    assert g["expected_compromised_components"] > s["expected_compromised_components"]
+    raw = simulate_raw(bundle.graph, sc, cfg)
+    started = np.zeros(raw.comp.shape[0], dtype=bool)
+    for e in raw.entries:
+        started |= raw.comp[:, e[0]] & (raw.par[:, e[0]] == -1)
+    assert g["expected_compromised_components"] == pytest.approx(raw.comp[started].sum(1).mean())

@@ -69,7 +69,7 @@ def test_security_controls_attached(graph):
 
 def test_summary(graph):
     s = summarize(graph)
-    assert s["node_count"] == 119
+    assert s["node_count"] == 122
     assert len(s["edges_by_type"]) == 11
     assert s["synthetic"] is True
 

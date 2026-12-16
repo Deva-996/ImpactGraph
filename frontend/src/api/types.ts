@@ -110,6 +110,10 @@ export interface SimResult {
     expected_devices_affected: number; probability_reach_critical_asset: number; expected_critical_assets_compromised: number;
     expected_impact_score: number; max_possible_impact_score: number; expected_impact_fraction: number;
     expected_compromised_by_type: Record<string, number>;
+    given_attack_started?: {
+      trials: number; fraction_of_trials: number; expected_compromised_components: number | null;
+      expected_compromised_excluding_entries: number | null; probability_reach_critical_asset: number | null; expected_impact_score: number | null;
+    };
   };
   blast_radius: { components_per_trial: Stat; histogram_components: Record<string, number>; zones_reached_per_trial: Stat; max_hop_depth: Stat };
   critical_assets: { threshold: number; probability_any: number; per_asset: Record<string, number>; target_assets: Record<string, number> };

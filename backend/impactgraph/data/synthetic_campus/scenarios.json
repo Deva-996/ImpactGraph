@@ -1747,18 +1747,34 @@
  },
  {
   "id": "sc-bank-fee-api",
-  "name": "Compromised bank fee-collection API (Kotak)",
+  "name": "Compromised on-campus bank systems (Kotak)",
   "category": "third_party_compromise",
-  "description": "The bank's fee-collection API (or the bank-side integration account) is compromised and returns forged payment confirmations or malicious responses to SAP. The bank branch network itself is assumed separate from the campus LAN.",
+  "description": "Kotak-side systems are compromised: the fee-collection API (forged payment confirmations into SAP), the fee payment page students are redirected to (malicious script / credential capture), the corporate banking portal used by the finance office (malicious statements/files), or the branch terminals, ATM and card machines that sit on the college network.",
   "mitre_techniques": [
    "T1199 Trusted Relationship",
    "T1565.002 Transmitted Data Manipulation",
-   "T1195 Supply Chain Compromise"
+   "T1189 Drive-by Compromise",
+   "T1195 Supply Chain Compromise",
+   "T1021 Remote Services"
   ],
   "entry_points": [
    {
     "node": "api-kotak-fees",
     "initial_probability": 0.2
+   },
+   {
+    "node": "cld-kotak-payment-page",
+    "initial_probability": 0.15,
+    "rationale": "internet-facing page, many users"
+   },
+   {
+    "node": "cld-kotak-corporate-banking",
+    "initial_probability": 0.1
+   },
+   {
+    "node": "bnk-branch-devices",
+    "initial_probability": 0.2,
+    "rationale": "ATM/card terminals often run dated, rarely patched OS"
    },
    {
     "node": "ven-kotak-bank",
@@ -1931,15 +1947,15 @@
    }
   ],
   "preconditions": [
-   "Bank API or its credentials are attacker-controlled",
-   "SAP trusts the API's payment responses"
+   "A Kotak-side system or its credentials are attacker-controlled",
+   "SAP trusts the API's payment responses; students/finance staff trust the bank's pages and files"
   ],
   "required_permissions": [
-   "Only the API integration with SAP is usable; no network access into campus"
+   "Only the modelled bank relationships are usable; the branch devices reach campus over the college network"
   ],
   "condition_probabilities": {
    "vendor_credential": 0.5,
-   "credential": 0.2,
+   "credential": 0.3,
    "admin_credential": 0.05,
    "server_compromise": 0.8,
    "api_credential": 0.5
@@ -1970,14 +1986,17 @@
    "svc-vm-cluster",
    "app-sap",
    "db-sap",
-   "api-kotak-fees"
+   "api-kotak-fees",
+   "cld-kotak-corporate-banking"
   ],
   "potential_impact": [
    "Confidentiality/integrity loss of student, exam and financial records",
    "Loss of identity services (SSO/directory) blocking all applications",
    "Disruption of examination and fee-payment operations",
    "Tampering with fee records and published results in SAP",
-   "Forged fee-payment confirmations"
+   "Forged fee-payment confirmations",
+   "Fraudulent transfers from the college's bank account",
+   "Theft of students' payment credentials"
   ]
  }
 ]

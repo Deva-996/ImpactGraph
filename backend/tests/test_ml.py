@@ -61,7 +61,8 @@ def test_injected_attack_gets_ground_truth_and_unusual_features():
     recs = {r["component_id"]: r for r in gen(attacks=[ATTACK])}
     assert recs["stu-ep-byod"]["synthetic_ground_truth"] == "suspicious_student_endpoint"
     assert recs["stu-ep-laptops"]["synthetic_ground_truth"] == "normal"
-    assert recs["stu-ep-byod"]["features"]["unusual_outbound_mb"] > 10 * recs["stu-ep-laptops"]["features"]["unusual_outbound_mb"]
+    clean = {r["component_id"]: r for r in gen()}  # same seed, no attack: the attack multiplier is drawn from 5x-80x
+    assert recs["stu-ep-byod"]["features"]["unusual_outbound_mb"] > 5 * clean["stu-ep-byod"]["features"]["unusual_outbound_mb"]
 
 
 @pytest.mark.parametrize("body", [{"attacks": [{"component_id": "nope", "category": "suspicious_student_endpoint"}]},

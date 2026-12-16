@@ -12,7 +12,7 @@
 - Frontend pages code-split with React.lazy (initial bundle ≈ 1 MB -> 165 kB)
 - Tests: `test_explain.py` (faithfulness: re-simulation reproduces every "after" number; hop factors recompose hop probability;
   rejected links really violate continuity; determinism; a bottleneck toy graph; plan-review mode; damage share), `test_hardening.py`.
-  266 backend tests passing.
+  268 backend tests passing.
 - Not done: browser smoke suite not extended to the decision-support panel; Docker Compose still not provided.
 
 
@@ -20,11 +20,11 @@
 - Project structure, git repo, requirements, pytest config
 - Pydantic normalized schema (10 node types, 11 relationship types, zones, controls, vulnerabilities, continuity rules)
 - Dataset adapter contract + `synthetic_campus` adapter; `rvce` adapter placeholder (contract documented, not implemented)
-- Synthetic campus fixtures (v1.1): 119 nodes, 564 directed relationships, 15 zones, 29 controls (6 baseline, 23 candidate), 10 continuity rules.
+- Synthetic campus fixtures (v1.1): 122 nodes, 583 directed relationships, 16 zones, 30 controls (6 baseline, 24 candidate), 10 continuity rules.
   v1.1 adds 12 campus systems named by the team, without changing any existing node or relationship: Boeing and Samsung lab
   workstations (Computer Labs), hostel biometric devices, bus GPS trackers and rooftop solar inverters (new zone *Campus IoT & Building
   Systems*), QuiKLRN assessments, bus-tracking and solar-monitoring vendor clouds (Cloud Services), SAP fees/results + SAP database,
-  Kotak Bank and its fee-collection API. Their attributes, device counts and two `SYN-*` vulnerabilities are hypothetical.
+  Kotak Bank with its fee-collection API, fee payment page, corporate banking portal and on-campus branch devices (ATM, card machines; new zone *On-campus Bank Branch*). Their attributes, device counts and two `SYN-*` vulnerabilities are hypothetical.
 - NetworkX MultiDiGraph builder with zone/cross-zone/control annotations and dataset fingerprint
 - Validation (duplicates, missing refs, invalid types/relationships, dependency definitions, cycles, control/rule targets)
 - Continuity checker with hypothetical-removal support
@@ -33,8 +33,9 @@
 
 ## Completed - Milestone 2: Scenarios + Monte Carlo engine (see docs/SIMULATION_MODEL.md)
 - Scenario schema + 9 scenarios in `scenarios.json`: student device, faculty credential, dependency, vendor/API, and (v1.1, new entry
-  points) lab workstation, campus IoT device, IoT vendor cloud, online assessment platform (QuiKLRN), bank fee API (Kotak).
-  v1.1 also adds 3 candidate controls: IoT segmentation, IoT quarantine (reactive), SaaS/bank integration block (reactive).
+  points) lab workstation, campus IoT device, IoT vendor cloud, online assessment platform (QuiKLRN), on-campus bank systems (Kotak).
+  v1.1 also adds 3 candidate controls: IoT segmentation, IoT quarantine (reactive), SaaS/bank integration block (reactive), bank branch network separation.
+  Simulator shows "If the attack starts" figures (`summary.given_attack_started`) next to the all-trials averages.
   Finding: the SaaS/bank block is too late as *reactive* containment (QuiKLRN -> SAP is the first hop, before detection); it only helps as an up-front cut.
 - Attack-transition layer with explicit direction semantics (e.g. package -> consumer reversal), permission/precondition/network-path checks
 - Transparent probability model (preconditions, vulnerability noisy-OR uplift, residual-risk control combination)
