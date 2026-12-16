@@ -65,7 +65,7 @@ function SyntheticMl() {
             <button className={`btn ${records.length ? "" : "primary"}`} disabled={gen.busy} onClick={() => gen.run()}>Generate telemetry</button>
           </div>
           {gen.error != null && <ErrorBox error={gen.error} />}
-          <p className="faint" style={{ fontSize: 12 }}>{records.length ? `${records.length} synthetic records (one per campus component, 10 features each: CPU, memory, packets/s, bytes sent/received, connections, failed logins, unusual outbound, DNS rate, flow duration).` : "Generate one telemetry window for all 107 components, optionally with an injected attack."}</p>
+          <p className="faint" style={{ fontSize: 12 }}>{records.length ? `${records.length} synthetic records (one per campus component, 10 features each: CPU, memory, packets/s, bytes sent/received, connections, failed logins, unusual outbound, DNS rate, flow duration).` : "Generate one telemetry window for all campus components, optionally with an injected attack."}</p>
           <div className="row">
             <button className="btn" disabled={!records.length || detect.busy} onClick={() => detect.run()}>Run anomaly detection</button>
             <button className="btn" disabled={!records.length || classify.busy} onClick={() => classify.run()}>Run attack classification</button>

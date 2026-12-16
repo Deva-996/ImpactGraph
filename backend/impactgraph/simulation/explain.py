@@ -352,7 +352,12 @@ def explain(g, sc: AttackScenario, cfg: SimulationConfig, max_candidates: int = 
         verdict = evaluate_cut(g, rules, already + [k])
         gain = m0["expected_impact"] - m["expected_impact"]
         card = _edge_card(g, eidx, k, attack_dir)
-        if not verdict.admissible:
+        if card["essential"]:
+            status = "rejected_essential"
+            reason = (f"Cutting {card['attack_from_name']} -> {card['attack_to_name']} would lower expected impact by "
+                      f"{_pct(gain, m0['expected_impact']):.0%}, but it is NOT allowed: it is marked as an essential service "
+                      f"link ({card['description'] or card['rel_type'].replace('_', ' ')}). Protect it with controls instead of cutting it.")
+        elif not verdict.admissible:
             status = "rejected_continuity"
             reason = (f"Cutting {card['attack_from_name']} -> {card['attack_to_name']} would lower expected impact by "
                       f"{_pct(gain, m0['expected_impact']):.0%}, but it is NOT allowed: {verdict.explanation}")
@@ -452,7 +457,7 @@ def explain(g, sc: AttackScenario, cfg: SimulationConfig, max_candidates: int = 
                  "node_names": [_name(g, n) for n in p.nodes]} for p in res_f.top_paths[:3]]
     red = _pct(m0["expected_impact"] - final["expected_impact"], m0["expected_impact"])
 
-    rejected = [l for l in links if l["status"] == "rejected_continuity"]
+    rejected = [l for l in links if l["status"] in ("rejected_continuity", "rejected_essential")]
     if review_mode:
         n_used = len(review) - len(unused_review)
         headline = (f"In this simulation, '{sc.name}' reaches a critical asset in {m0['probability_reach_critical']:.0%} of "

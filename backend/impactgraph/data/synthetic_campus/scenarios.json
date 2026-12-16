@@ -890,5 +890,1094 @@
    "Loss of identity services (SSO/directory) blocking all applications",
    "Disruption of examination and fee-payment operations"
   ]
+ },
+ {
+  "id": "sc-lab-workstation",
+  "name": "Compromised computer-lab workstation",
+  "category": "internal_endpoint_compromise",
+  "description": "Malware arrives on a shared lab PC (USB drive, downloaded tool, sponsor-lab software) in the CSE, ECE, Mechanical, Civil, Boeing or Samsung labs. Lab PCs are domain-joined and managed, so the attacker inherits a managed endpoint's access.",
+  "mitre_techniques": [
+   "T1091 Replication Through Removable Media",
+   "T1204 User Execution",
+   "T1021 Remote Services",
+   "T1078 Valid Accounts"
+  ],
+  "entry_points": [
+   {
+    "node": "lab-ep-cse",
+    "initial_probability": 0.35
+   },
+   {
+    "node": "lab-ep-ece",
+    "initial_probability": 0.3
+   },
+   {
+    "node": "lab-ep-mech",
+    "initial_probability": 0.25
+   },
+   {
+    "node": "lab-ep-civil",
+    "initial_probability": 0.25
+   },
+   {
+    "node": "lab-ep-boeing",
+    "initial_probability": 0.2,
+    "rationale": "sponsor lab, smaller and better supervised"
+   },
+   {
+    "node": "lab-ep-samsung",
+    "initial_probability": 0.25,
+    "rationale": "sponsor lab with vendor-provided tooling"
+   }
+  ],
+  "applicable_node_types": [
+   "infrastructure_asset",
+   "application",
+   "database",
+   "network_device",
+   "endpoint_group",
+   "vendor",
+   "api",
+   "cloud_service",
+   "software_dependency"
+  ],
+  "transition_rules": [
+   {
+    "id": "net-lateral",
+    "relationship_type": "network_connection",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Lateral movement over permitted network flows"
+   },
+   {
+    "id": "access-use",
+    "relationship_type": "access",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Use of an existing logical access permission (needs a network path)"
+   },
+   {
+    "id": "auth-abuse",
+    "relationship_type": "authentication",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Abuse of a compromised host's identity-service session/tokens"
+   },
+   {
+    "id": "data-access",
+    "relationship_type": "data_access",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Use of application/service data-store credentials"
+   },
+   {
+    "id": "mgmt-channel",
+    "relationship_type": "management",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Abuse of administrative/management channel"
+   },
+   {
+    "id": "trust-abuse",
+    "relationship_type": "trust",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Impersonation/abuse of a trust relationship (source vouches for target)"
+   },
+   {
+    "id": "hypervisor-escape",
+    "relationship_type": "hosted_on",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": 0.05,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Guest-to-host escape: rare, low assumed probability"
+   },
+   {
+    "id": "hypervisor-takeover",
+    "relationship_type": "hosted_on",
+    "direction": "reverse",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": 0.8,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Compromised host/platform controls every guest it hosts (shared fate)"
+   },
+   {
+    "id": "api-call-abuse",
+    "relationship_type": "api_integration",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Compromised application abuses its API credentials"
+   }
+  ],
+  "preconditions": [
+   "Attacker code runs on a lab workstation group",
+   "Network reachability from the labs zone to the target"
+  ],
+  "required_permissions": [
+   "Access edges need >= read permission and the lab user's credentials"
+  ],
+  "condition_probabilities": {
+   "credential": 0.6,
+   "admin_credential": 0.1,
+   "server_compromise": 0.8,
+   "api_credential": 0.3
+  },
+  "relevant_control_types": [
+   "mfa",
+   "network_segmentation",
+   "firewall_acl",
+   "least_privilege",
+   "dependency_patching",
+   "vendor_restriction",
+   "api_authentication",
+   "ids_monitoring",
+   "endpoint_protection",
+   "endpoint_isolation"
+  ],
+  "target_assets": [
+   "app-erp",
+   "app-finance",
+   "app-exam-mgmt",
+   "db-student-records",
+   "db-erp",
+   "db-finance",
+   "db-exam",
+   "db-identity",
+   "svc-ad",
+   "svc-sso-idp",
+   "svc-vm-cluster",
+   "app-sap",
+   "db-sap"
+  ],
+  "potential_impact": [
+   "Confidentiality/integrity loss of student, exam and financial records",
+   "Loss of identity services (SSO/directory) blocking all applications",
+   "Disruption of examination and fee-payment operations",
+   "Tampering with fee records and published results in SAP"
+  ]
+ },
+ {
+  "id": "sc-iot-device",
+  "name": "Compromised campus IoT device",
+  "category": "iot_compromise",
+  "description": "A hostel biometric terminal (default admin credentials) or a rooftop solar inverter data logger (unauthenticated web interface) is taken over and used as a foothold on the flat building network. These devices are unmanaged and rarely patched.",
+  "mitre_techniques": [
+   "T1078.001 Default Accounts",
+   "T1190 Exploit Public-Facing Application",
+   "T1210 Exploitation of Remote Services",
+   "T1021 Remote Services"
+  ],
+  "entry_points": [
+   {
+    "node": "iot-hostel-biometric",
+    "initial_probability": 0.5,
+    "rationale": "default credentials (hypothetical SYN-2026-0013)"
+   },
+   {
+    "node": "iot-solar-inverters",
+    "initial_probability": 0.35,
+    "rationale": "unauthenticated logger UI (hypothetical SYN-2026-0014)"
+   }
+  ],
+  "applicable_node_types": [
+   "infrastructure_asset",
+   "application",
+   "database",
+   "network_device",
+   "endpoint_group",
+   "vendor",
+   "api",
+   "cloud_service",
+   "software_dependency"
+  ],
+  "transition_rules": [
+   {
+    "id": "net-lateral",
+    "relationship_type": "network_connection",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Lateral movement over permitted network flows"
+   },
+   {
+    "id": "access-use",
+    "relationship_type": "access",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Use of an existing logical access permission (needs a network path)"
+   },
+   {
+    "id": "auth-abuse",
+    "relationship_type": "authentication",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Abuse of a compromised host's identity-service session/tokens"
+   },
+   {
+    "id": "data-access",
+    "relationship_type": "data_access",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Use of application/service data-store credentials"
+   },
+   {
+    "id": "mgmt-channel",
+    "relationship_type": "management",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Abuse of administrative/management channel"
+   },
+   {
+    "id": "trust-abuse",
+    "relationship_type": "trust",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Impersonation/abuse of a trust relationship (source vouches for target)"
+   },
+   {
+    "id": "hypervisor-escape",
+    "relationship_type": "hosted_on",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": 0.05,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Guest-to-host escape: rare, low assumed probability"
+   },
+   {
+    "id": "hypervisor-takeover",
+    "relationship_type": "hosted_on",
+    "direction": "reverse",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": 0.8,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Compromised host/platform controls every guest it hosts (shared fate)"
+   },
+   {
+    "id": "api-call-abuse",
+    "relationship_type": "api_integration",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Compromised application abuses its API credentials"
+   }
+  ],
+  "preconditions": [
+   "Device reachable by the attacker (hostel/academic network)",
+   "Device credentials stored on the device are usable"
+  ],
+  "required_permissions": [
+   "The biometric terminal's upload credential gives write access to the Hostel Management System"
+  ],
+  "condition_probabilities": {
+   "device_credential": 0.9,
+   "credential": 0.2,
+   "admin_credential": 0.05,
+   "server_compromise": 0.8,
+   "api_credential": 0.3
+  },
+  "relevant_control_types": [
+   "mfa",
+   "network_segmentation",
+   "firewall_acl",
+   "least_privilege",
+   "dependency_patching",
+   "vendor_restriction",
+   "api_authentication",
+   "ids_monitoring",
+   "endpoint_protection",
+   "endpoint_isolation"
+  ],
+  "target_assets": [
+   "app-erp",
+   "app-finance",
+   "app-exam-mgmt",
+   "db-student-records",
+   "db-erp",
+   "db-finance",
+   "db-exam",
+   "db-identity",
+   "svc-ad",
+   "svc-sso-idp",
+   "svc-vm-cluster",
+   "app-sap",
+   "db-sap",
+   "app-hostel-mgmt",
+   "db-hostel"
+  ],
+  "potential_impact": [
+   "Confidentiality/integrity loss of student, exam and financial records",
+   "Loss of identity services (SSO/directory) blocking all applications",
+   "Disruption of examination and fee-payment operations",
+   "Tampering with fee records and published results in SAP",
+   "Theft of hostel residents' fingerprint templates"
+  ]
+ },
+ {
+  "id": "sc-iot-vendor-cloud",
+  "name": "Compromised IoT vendor cloud (bus tracking / solar monitoring)",
+  "category": "third_party_compromise",
+  "description": "The vendor cloud behind the bus GPS tracking or the solar monitoring portal is compromised. The solar cloud can push settings/firmware to the inverters on campus; the bus-tracking widget runs inside the college website.",
+  "mitre_techniques": [
+   "T1199 Trusted Relationship",
+   "T1195.002 Compromise Software Supply Chain",
+   "T1189 Drive-by Compromise"
+  ],
+  "entry_points": [
+   {
+    "node": "cld-solar-monitoring",
+    "initial_probability": 0.3,
+    "rationale": "remote firmware/settings channel"
+   },
+   {
+    "node": "cld-bus-tracking",
+    "initial_probability": 0.3,
+    "rationale": "third-party script embedded in the website"
+   }
+  ],
+  "applicable_node_types": [
+   "infrastructure_asset",
+   "application",
+   "database",
+   "network_device",
+   "endpoint_group",
+   "vendor",
+   "api",
+   "cloud_service",
+   "software_dependency"
+  ],
+  "transition_rules": [
+   {
+    "id": "trust-abuse",
+    "relationship_type": "trust",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Impersonation/abuse of a trust relationship (source vouches for target)"
+   },
+   {
+    "id": "access-use",
+    "relationship_type": "access",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Use of an existing logical access permission (needs a network path)"
+   },
+   {
+    "id": "mgmt-channel",
+    "relationship_type": "management",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Abuse of administrative/management channel"
+   },
+   {
+    "id": "auth-abuse",
+    "relationship_type": "authentication",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Abuse of a compromised host's identity-service session/tokens"
+   },
+   {
+    "id": "data-access",
+    "relationship_type": "data_access",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Use of application/service data-store credentials"
+   },
+   {
+    "id": "hypervisor-escape",
+    "relationship_type": "hosted_on",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": 0.05,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Guest-to-host escape: rare, low assumed probability"
+   },
+   {
+    "id": "hypervisor-takeover",
+    "relationship_type": "hosted_on",
+    "direction": "reverse",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": 0.8,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Compromised host/platform controls every guest it hosts (shared fate)"
+   },
+   {
+    "id": "api-call-abuse",
+    "relationship_type": "api_integration",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Compromised application abuses its API credentials"
+   },
+   {
+    "id": "api-response-poisoning",
+    "relationship_type": "api_integration",
+    "direction": "reverse",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 2.0,
+    "rationale": "Compromised external API poisons responses/tokens consumed by the calling application"
+   },
+   {
+    "id": "net-lateral-internal",
+    "relationship_type": "network_connection",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [
+     "network_device",
+     "infrastructure_asset",
+     "application",
+     "database",
+     "endpoint_group"
+    ],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Once inside, lateral movement uses internal flows; vendor/API/cloud nodes themselves do not hop over the network"
+   }
+  ],
+  "preconditions": [
+   "Vendor cloud is attacker-controlled",
+   "Relationship exists in the graph (no implicit access)"
+  ],
+  "required_permissions": [
+   "Only the vendor cloud's explicit trust relationships are usable"
+  ],
+  "condition_probabilities": {
+   "vendor_credential": 0.6,
+   "device_credential": 0.9,
+   "credential": 0.2,
+   "admin_credential": 0.05,
+   "server_compromise": 0.8,
+   "api_credential": 0.3
+  },
+  "relevant_control_types": [
+   "mfa",
+   "network_segmentation",
+   "firewall_acl",
+   "least_privilege",
+   "dependency_patching",
+   "vendor_restriction",
+   "api_authentication",
+   "ids_monitoring",
+   "endpoint_protection",
+   "communication_block"
+  ],
+  "target_assets": [
+   "app-erp",
+   "app-finance",
+   "app-exam-mgmt",
+   "db-student-records",
+   "db-erp",
+   "db-finance",
+   "db-exam",
+   "db-identity",
+   "svc-ad",
+   "svc-sso-idp",
+   "svc-vm-cluster",
+   "app-sap",
+   "db-sap",
+   "app-website"
+  ],
+  "potential_impact": [
+   "Confidentiality/integrity loss of student, exam and financial records",
+   "Loss of identity services (SSO/directory) blocking all applications",
+   "Disruption of examination and fee-payment operations",
+   "Tampering with fee records and published results in SAP"
+  ]
+ },
+ {
+  "id": "sc-assessment-platform",
+  "name": "Compromised online assessment platform (QuiKLRN)",
+  "category": "third_party_compromise",
+  "description": "The SaaS assessment platform is compromised (or a tenant admin account is taken over). SAP imports marks from it, so tampered marks flow into results; from SAP the attacker can reach its database and identity services.",
+  "mitre_techniques": [
+   "T1199 Trusted Relationship",
+   "T1565.001 Stored Data Manipulation",
+   "T1078.004 Cloud Accounts"
+  ],
+  "entry_points": [
+   {
+    "node": "cld-quiklrn",
+    "initial_probability": 0.35
+   }
+  ],
+  "applicable_node_types": [
+   "infrastructure_asset",
+   "application",
+   "database",
+   "network_device",
+   "endpoint_group",
+   "vendor",
+   "api",
+   "cloud_service",
+   "software_dependency"
+  ],
+  "transition_rules": [
+   {
+    "id": "trust-abuse",
+    "relationship_type": "trust",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Impersonation/abuse of a trust relationship (source vouches for target)"
+   },
+   {
+    "id": "access-use",
+    "relationship_type": "access",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Use of an existing logical access permission (needs a network path)"
+   },
+   {
+    "id": "mgmt-channel",
+    "relationship_type": "management",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Abuse of administrative/management channel"
+   },
+   {
+    "id": "auth-abuse",
+    "relationship_type": "authentication",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Abuse of a compromised host's identity-service session/tokens"
+   },
+   {
+    "id": "data-access",
+    "relationship_type": "data_access",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Use of application/service data-store credentials"
+   },
+   {
+    "id": "hypervisor-escape",
+    "relationship_type": "hosted_on",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": 0.05,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Guest-to-host escape: rare, low assumed probability"
+   },
+   {
+    "id": "hypervisor-takeover",
+    "relationship_type": "hosted_on",
+    "direction": "reverse",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": 0.8,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Compromised host/platform controls every guest it hosts (shared fate)"
+   },
+   {
+    "id": "api-call-abuse",
+    "relationship_type": "api_integration",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Compromised application abuses its API credentials"
+   },
+   {
+    "id": "api-response-poisoning",
+    "relationship_type": "api_integration",
+    "direction": "reverse",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 2.0,
+    "rationale": "Compromised external API poisons responses/tokens consumed by the calling application"
+   },
+   {
+    "id": "net-lateral-internal",
+    "relationship_type": "network_connection",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [
+     "network_device",
+     "infrastructure_asset",
+     "application",
+     "database",
+     "endpoint_group"
+    ],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Once inside, lateral movement uses internal flows; vendor/API/cloud nodes themselves do not hop over the network"
+   }
+  ],
+  "preconditions": [
+   "Platform or tenant admin is attacker-controlled",
+   "SAP keeps importing marks without independent review"
+  ],
+  "required_permissions": [
+   "Only the platform's explicit trust/integration relationships are usable"
+  ],
+  "condition_probabilities": {
+   "credential": 0.2,
+   "admin_credential": 0.05,
+   "server_compromise": 0.8,
+   "api_credential": 0.4
+  },
+  "relevant_control_types": [
+   "mfa",
+   "network_segmentation",
+   "firewall_acl",
+   "least_privilege",
+   "dependency_patching",
+   "vendor_restriction",
+   "api_authentication",
+   "ids_monitoring",
+   "endpoint_protection",
+   "communication_block"
+  ],
+  "target_assets": [
+   "app-erp",
+   "app-finance",
+   "app-exam-mgmt",
+   "db-student-records",
+   "db-erp",
+   "db-finance",
+   "db-exam",
+   "db-identity",
+   "svc-ad",
+   "svc-sso-idp",
+   "svc-vm-cluster",
+   "app-sap",
+   "db-sap"
+  ],
+  "potential_impact": [
+   "Confidentiality/integrity loss of student, exam and financial records",
+   "Loss of identity services (SSO/directory) blocking all applications",
+   "Disruption of examination and fee-payment operations",
+   "Tampering with fee records and published results in SAP",
+   "Altered assessment marks and published results"
+  ]
+ },
+ {
+  "id": "sc-bank-fee-api",
+  "name": "Compromised bank fee-collection API (Kotak)",
+  "category": "third_party_compromise",
+  "description": "The bank's fee-collection API (or the bank-side integration account) is compromised and returns forged payment confirmations or malicious responses to SAP. The bank branch network itself is assumed separate from the campus LAN.",
+  "mitre_techniques": [
+   "T1199 Trusted Relationship",
+   "T1565.002 Transmitted Data Manipulation",
+   "T1195 Supply Chain Compromise"
+  ],
+  "entry_points": [
+   {
+    "node": "api-kotak-fees",
+    "initial_probability": 0.2
+   },
+   {
+    "node": "ven-kotak-bank",
+    "initial_probability": 0.1,
+    "rationale": "bank-side compromise is rarer"
+   }
+  ],
+  "applicable_node_types": [
+   "infrastructure_asset",
+   "application",
+   "database",
+   "network_device",
+   "endpoint_group",
+   "vendor",
+   "api",
+   "cloud_service",
+   "software_dependency"
+  ],
+  "transition_rules": [
+   {
+    "id": "vendor-to-product",
+    "relationship_type": "vendor_supplies",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [
+     "vendor"
+    ],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 3.0,
+    "rationale": "Compromised vendor can tamper with the product/service/package it supplies (not with unrelated assets)"
+   },
+   {
+    "id": "api-response-poisoning",
+    "relationship_type": "api_integration",
+    "direction": "reverse",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 2.0,
+    "rationale": "Compromised external API poisons responses/tokens consumed by the calling application"
+   },
+   {
+    "id": "trust-abuse",
+    "relationship_type": "trust",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Impersonation/abuse of a trust relationship (source vouches for target)"
+   },
+   {
+    "id": "access-use",
+    "relationship_type": "access",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Use of an existing logical access permission (needs a network path)"
+   },
+   {
+    "id": "mgmt-channel",
+    "relationship_type": "management",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Abuse of administrative/management channel"
+   },
+   {
+    "id": "auth-abuse",
+    "relationship_type": "authentication",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Abuse of a compromised host's identity-service session/tokens"
+   },
+   {
+    "id": "data-access",
+    "relationship_type": "data_access",
+    "direction": "forward",
+    "min_permission": "read",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Use of application/service data-store credentials"
+   },
+   {
+    "id": "hypervisor-escape",
+    "relationship_type": "hosted_on",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": 0.05,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Guest-to-host escape: rare, low assumed probability"
+   },
+   {
+    "id": "hypervisor-takeover",
+    "relationship_type": "hosted_on",
+    "direction": "reverse",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": 0.8,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Compromised host/platform controls every guest it hosts (shared fate)"
+   },
+   {
+    "id": "api-call-abuse",
+    "relationship_type": "api_integration",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [],
+    "target_types": [],
+    "requires_network_path": true,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Compromised application abuses its API credentials"
+   },
+   {
+    "id": "net-lateral-internal",
+    "relationship_type": "network_connection",
+    "direction": "forward",
+    "min_permission": "none",
+    "source_types": [
+     "network_device",
+     "infrastructure_asset",
+     "application",
+     "database",
+     "endpoint_group"
+    ],
+    "target_types": [],
+    "requires_network_path": false,
+    "base_probability_override": null,
+    "default_probability": 0.1,
+    "probability_scale": 1.0,
+    "rationale": "Once inside, lateral movement uses internal flows; vendor/API/cloud nodes themselves do not hop over the network"
+   }
+  ],
+  "preconditions": [
+   "Bank API or its credentials are attacker-controlled",
+   "SAP trusts the API's payment responses"
+  ],
+  "required_permissions": [
+   "Only the API integration with SAP is usable; no network access into campus"
+  ],
+  "condition_probabilities": {
+   "vendor_credential": 0.5,
+   "credential": 0.2,
+   "admin_credential": 0.05,
+   "server_compromise": 0.8,
+   "api_credential": 0.5
+  },
+  "relevant_control_types": [
+   "mfa",
+   "network_segmentation",
+   "firewall_acl",
+   "least_privilege",
+   "dependency_patching",
+   "vendor_restriction",
+   "api_authentication",
+   "ids_monitoring",
+   "endpoint_protection",
+   "communication_block"
+  ],
+  "target_assets": [
+   "app-erp",
+   "app-finance",
+   "app-exam-mgmt",
+   "db-student-records",
+   "db-erp",
+   "db-finance",
+   "db-exam",
+   "db-identity",
+   "svc-ad",
+   "svc-sso-idp",
+   "svc-vm-cluster",
+   "app-sap",
+   "db-sap",
+   "api-kotak-fees"
+  ],
+  "potential_impact": [
+   "Confidentiality/integrity loss of student, exam and financial records",
+   "Loss of identity services (SSO/directory) blocking all applications",
+   "Disruption of examination and fee-payment operations",
+   "Tampering with fee records and published results in SAP",
+   "Forged fee-payment confirmations"
+  ]
  }
 ]

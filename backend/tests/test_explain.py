@@ -61,8 +61,11 @@ def test_rejected_links_really_break_continuity(bundle, results, sid):
     _, r = results[sid]
     for l in r["link_analysis"]["links"]:
         verdict = evaluate_cut(g, g.graph["continuity_rules"], [l["edge_id"]]).admissible
-        assert (l["status"] == "rejected_continuity") == (not verdict)
-    assert {n["edge_id"] for n in r["not_cut"]} == {l["edge_id"] for l in r["link_analysis"]["links"] if l["status"] == "rejected_continuity"}
+        if l["essential"]:  # essential-service links are never offered as cuts, whatever the rules say
+            assert l["status"] == "rejected_essential"
+        else:
+            assert (l["status"] == "rejected_continuity") == (not verdict)
+    assert {n["edge_id"] for n in r["not_cut"]} == {l["edge_id"] for l in r["link_analysis"]["links"] if l["status"].startswith("rejected")}
 
 
 def test_same_seed_same_explanation(bundle):

@@ -106,5 +106,88 @@ SC.append(dict(
                                  api_credential=0.5, package_compromise=1.0),
     relevant_control_types=COMMON_CTRL, target_assets=TARGETS + ["api-payment-gateway"], potential_impact=IMPACT))
 
+# ---------------- v1.1 scenarios: entry points added with the campus additions (all assumptions HYPOTHETICAL)
+NET_INT = rule("net-lateral-internal", "network_connection",
+               src=["network_device", "infrastructure_asset", "application", "database", "endpoint_group"],
+               why="Once inside, lateral movement uses internal flows; vendor/API/cloud nodes themselves do not hop over the network")
+SAP_TARGETS = TARGETS + ["app-sap", "db-sap"]
+SAP_IMPACT = IMPACT + ["Tampering with fee records and published results in SAP"]
+
+SC.append(dict(
+    id="sc-lab-workstation", name="Compromised computer-lab workstation", category="internal_endpoint_compromise",
+    description="Malware arrives on a shared lab PC (USB drive, downloaded tool, sponsor-lab software) in the CSE, ECE, Mechanical, Civil, "
+                "Boeing or Samsung labs. Lab PCs are domain-joined and managed, so the attacker inherits a managed endpoint's access.",
+    mitre_techniques=["T1091 Replication Through Removable Media", "T1204 User Execution", "T1021 Remote Services", "T1078 Valid Accounts"],
+    entry_points=[dict(node="lab-ep-cse", initial_probability=0.35), dict(node="lab-ep-ece", initial_probability=0.3),
+                  dict(node="lab-ep-mech", initial_probability=0.25), dict(node="lab-ep-civil", initial_probability=0.25),
+                  dict(node="lab-ep-boeing", initial_probability=0.2, rationale="sponsor lab, smaller and better supervised"),
+                  dict(node="lab-ep-samsung", initial_probability=0.25, rationale="sponsor lab with vendor-provided tooling")],
+    applicable_node_types=ALL_TYPES,
+    transition_rules=[NET, ACC, AUTH, DATA, MGMT, TRUST, HOST_UP, HOST_DOWN, API_FWD],
+    preconditions=["Attacker code runs on a lab workstation group", "Network reachability from the labs zone to the target"],
+    required_permissions=["Access edges need >= read permission and the lab user's credentials"],
+    condition_probabilities=dict(credential=0.6, admin_credential=0.1, server_compromise=0.8, api_credential=0.3),
+    relevant_control_types=COMMON_CTRL + ["endpoint_isolation"], target_assets=SAP_TARGETS, potential_impact=SAP_IMPACT))
+
+SC.append(dict(
+    id="sc-iot-device", name="Compromised campus IoT device", category="iot_compromise",
+    description="A hostel biometric terminal (default admin credentials) or a rooftop solar inverter data logger (unauthenticated web "
+                "interface) is taken over and used as a foothold on the flat building network. These devices are unmanaged and rarely patched.",
+    mitre_techniques=["T1078.001 Default Accounts", "T1190 Exploit Public-Facing Application", "T1210 Exploitation of Remote Services",
+                      "T1021 Remote Services"],
+    entry_points=[dict(node="iot-hostel-biometric", initial_probability=0.5, rationale="default credentials (hypothetical SYN-2026-0013)"),
+                  dict(node="iot-solar-inverters", initial_probability=0.35, rationale="unauthenticated logger UI (hypothetical SYN-2026-0014)")],
+    applicable_node_types=ALL_TYPES,
+    transition_rules=[NET, ACC, AUTH, DATA, MGMT, TRUST, HOST_UP, HOST_DOWN, API_FWD],
+    preconditions=["Device reachable by the attacker (hostel/academic network)", "Device credentials stored on the device are usable"],
+    required_permissions=["The biometric terminal's upload credential gives write access to the Hostel Management System"],
+    condition_probabilities=dict(device_credential=0.9, credential=0.2, admin_credential=0.05, server_compromise=0.8, api_credential=0.3),
+    relevant_control_types=COMMON_CTRL + ["endpoint_isolation"],
+    target_assets=SAP_TARGETS + ["app-hostel-mgmt", "db-hostel"], potential_impact=SAP_IMPACT + ["Theft of hostel residents' fingerprint templates"]))
+
+SC.append(dict(
+    id="sc-iot-vendor-cloud", name="Compromised IoT vendor cloud (bus tracking / solar monitoring)", category="third_party_compromise",
+    description="The vendor cloud behind the bus GPS tracking or the solar monitoring portal is compromised. The solar cloud can push "
+                "settings/firmware to the inverters on campus; the bus-tracking widget runs inside the college website.",
+    mitre_techniques=["T1199 Trusted Relationship", "T1195.002 Compromise Software Supply Chain", "T1189 Drive-by Compromise"],
+    entry_points=[dict(node="cld-solar-monitoring", initial_probability=0.3, rationale="remote firmware/settings channel"),
+                  dict(node="cld-bus-tracking", initial_probability=0.3, rationale="third-party script embedded in the website")],
+    applicable_node_types=ALL_TYPES,
+    transition_rules=[TRUST, ACC, MGMT, AUTH, DATA, HOST_UP, HOST_DOWN, API_FWD, API_REV, NET_INT],
+    preconditions=["Vendor cloud is attacker-controlled", "Relationship exists in the graph (no implicit access)"],
+    required_permissions=["Only the vendor cloud's explicit trust relationships are usable"],
+    condition_probabilities=dict(vendor_credential=0.6, device_credential=0.9, credential=0.2, admin_credential=0.05,
+                                 server_compromise=0.8, api_credential=0.3),
+    relevant_control_types=COMMON_CTRL + ["communication_block"], target_assets=SAP_TARGETS + ["app-website"], potential_impact=SAP_IMPACT))
+
+SC.append(dict(
+    id="sc-assessment-platform", name="Compromised online assessment platform (QuiKLRN)", category="third_party_compromise",
+    description="The SaaS assessment platform is compromised (or a tenant admin account is taken over). SAP imports marks from it, so "
+                "tampered marks flow into results; from SAP the attacker can reach its database and identity services.",
+    mitre_techniques=["T1199 Trusted Relationship", "T1565.001 Stored Data Manipulation", "T1078.004 Cloud Accounts"],
+    entry_points=[dict(node="cld-quiklrn", initial_probability=0.35)],
+    applicable_node_types=ALL_TYPES,
+    transition_rules=[TRUST, ACC, MGMT, AUTH, DATA, HOST_UP, HOST_DOWN, API_FWD, API_REV, NET_INT],
+    preconditions=["Platform or tenant admin is attacker-controlled", "SAP keeps importing marks without independent review"],
+    required_permissions=["Only the platform's explicit trust/integration relationships are usable"],
+    condition_probabilities=dict(credential=0.2, admin_credential=0.05, server_compromise=0.8, api_credential=0.4),
+    relevant_control_types=COMMON_CTRL + ["communication_block"], target_assets=SAP_TARGETS,
+    potential_impact=SAP_IMPACT + ["Altered assessment marks and published results"]))
+
+SC.append(dict(
+    id="sc-bank-fee-api", name="Compromised bank fee-collection API (Kotak)", category="third_party_compromise",
+    description="The bank's fee-collection API (or the bank-side integration account) is compromised and returns forged payment "
+                "confirmations or malicious responses to SAP. The bank branch network itself is assumed separate from the campus LAN.",
+    mitre_techniques=["T1199 Trusted Relationship", "T1565.002 Transmitted Data Manipulation", "T1195 Supply Chain Compromise"],
+    entry_points=[dict(node="api-kotak-fees", initial_probability=0.2), dict(node="ven-kotak-bank", initial_probability=0.1,
+                  rationale="bank-side compromise is rarer")],
+    applicable_node_types=ALL_TYPES,
+    transition_rules=[VSUP, API_REV, TRUST, ACC, MGMT, AUTH, DATA, HOST_UP, HOST_DOWN, API_FWD, NET_INT],
+    preconditions=["Bank API or its credentials are attacker-controlled", "SAP trusts the API's payment responses"],
+    required_permissions=["Only the API integration with SAP is usable; no network access into campus"],
+    condition_probabilities=dict(vendor_credential=0.5, credential=0.2, admin_credential=0.05, server_compromise=0.8, api_credential=0.5),
+    relevant_control_types=COMMON_CTRL + ["communication_block"], target_assets=SAP_TARGETS + ["api-kotak-fees"],
+    potential_impact=SAP_IMPACT + ["Forged fee-payment confirmations"]))
+
 (OUT / "scenarios.json").write_text(json.dumps(SC, indent=1) + "\n", encoding="utf-8")
 print(len(SC), "scenarios written")

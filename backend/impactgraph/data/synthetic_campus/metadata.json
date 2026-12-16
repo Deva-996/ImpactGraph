@@ -1,8 +1,8 @@
 {
  "dataset_id": "synthetic-campus-v1",
  "name": "Synthetic Engineering College Network",
- "version": "1.0.0",
+ "version": "1.1.0",
  "synthetic": true,
- "description": "Hypothetical engineering-college infrastructure for ImpactGraph development.",
+ "description": "Hypothetical engineering-college infrastructure for ImpactGraph development. v1.1 adds campus systems named by the project team (Boeing/Samsung labs, hostel biometrics, bus GPS, rooftop solar, QuiKLRN, SAP, Kotak Bank); their attributes remain hypothetical.",
  "disclaimer": "ALL DATA IS SYNTHETIC AND HYPOTHETICAL. It is NOT RVCE infrastructure. Probabilities, effectiveness and criticality values are modelling assumptions, not measurements."
 }

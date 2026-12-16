@@ -36,7 +36,7 @@ Optional dry run of the whole sequence through the API (resets, runs, restores t
 python scripts/demo_walkthrough.py http://127.0.0.1:8000
 ```
 
-Sidebar must show **clean baseline** (107 nodes / 492 edges). ML models train automatically (~3 s) the first time the ML page is used (or press *Train / load models*).
+Sidebar must show **clean baseline** (119 nodes / 564 edges). ML models train automatically (~3 s) the first time the ML page is used (or press *Train / load models*).
 
 ## Reset (any time, nothing is deleted without confirmation)
 UI sidebar **Reset demo state…** (also clears ML alerts) · CLI `python -m impactgraph.cli sbom-reset --yes` · API `DELETE /api/sboms?confirm=true`, `/api/simulations?confirm=true`, `/api/ml/alerts?confirm=true`.
@@ -45,11 +45,11 @@ UI sidebar **Reset demo state…** (also clears ML alerts) · CLI `python -m imp
 
 | # | Page | Action | Genuine result (seed 42, 2,000 trials unless noted) |
 |---|---|---|---|
-| 1 | sidebar | Reset demo state… | graph returns to 107 nodes / 492 relationships |
+| 1 | sidebar | Reset demo state… | graph returns to 119 nodes / 564 relationships |
 | 2 | Network Explorer | zone filter, search "database", click a critical node | 14 zones; details card on selection |
 | 3 | Attack Simulator | scenario *Compromised student device*, baseline controls → Run | — |
 | 4 | Attack Simulator / Explorer overlay | read results; in Explorer pick the run under **Overlay** | expected compromised **12.19**, P(critical asset) **40.0%**, impact **83.0**; highest-probability non-entry nodes: Student AP academic 69.9%, Student AP hostel 67.5%, Student WLC 49.4% |
-| 5 | Supply Chain | **Import sample SBOM** (Node.js student portal) | graph 107→**157** nodes, 492→**627** edges |
+| 5 | Supply Chain | **Import sample SBOM** (Node.js student portal) | graph 119→**169** nodes, 564→**699** edges |
 | 6 | Attack Simulator | scenario *dependency compromise*, entry `pkg-npm-qs-6-7-0`, p0 = 1 | expected compromised **2.99**, P(critical) **8.6%**; express 37.1%, body-parser 28.7%, faculty portal 9.1%, student portal 7.9% |
 | 7 | Mitigation & Risk | reactive containment, delays 2 / 1 / 1 | student scenario expected compromised 12.19 → **8.57**; detection step 2, containment effective step 4; already-compromised nodes stay compromised |
 | 8 | ML Detection | open page, *Train / load models* if prompted | Isolation Forest F1 0.858 (FPR 5.4%), Random Forest macro-F1 0.911 — **synthetic held-out** |
@@ -68,7 +68,7 @@ Note on step 4 vs 13: step 13 starts from a *single confirmed entry point* (stu-
 - **Vulnerable ≠ compromised:** a package is only an entry point when you (or a confirmed scenario) make it one.
 - **Confidence intervals** show Monte Carlo sampling error only.
 - **ML is a front-end, not an oracle:** alerts are suspicions; nothing is marked compromised, the user confirms, and ML scores never become propagation probabilities.
-- **ML limits:** same generator and same 107 node ids in train and test; Random Forest also sees the node class (see `docs/ML_DETECTION.md`).
+- **ML limits:** same generator and same 119 node ids in train and test; Random Forest also sees the node class (see `docs/ML_DETECTION.md`).
 - **Future work needing real RVCE data:** RVCE adapter, real telemetry, calibration, unseen-component ML evaluation.
 
 ## Closing

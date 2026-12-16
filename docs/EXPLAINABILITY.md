@@ -74,16 +74,18 @@ critical asset (criticality 5, or a scenario target) is reconstructed per trial.
    trial sees identical random draws, so the change is caused by the cut alone. Reported per link: what it protects (the 3 components
    with the largest criticality-weighted drop in compromise probability), and paired evidence (in how many of the identical trials the cut
    prevented at least one compromise, and in how many it made things worse, which is always 0 under this model).
-3. **Continuity check:** `evaluate_cut` tests every hard essential-service rule (e.g. *application → its required database*) and the
+3. **Essential links are never cut:** a link flagged `essential` in the dataset (e.g. student Wi-Fi authentication, SSO directory
+   lookups) is listed under "must NOT be cut", even where no continuity rule covers it.
+4. **Continuity check:** `evaluate_cut` tests every hard essential-service rule (e.g. *application → its required database*) and the
    "never disconnect more than 50% of the network" guard. A link that would help but breaks a rule is listed under *Effective links that
    must NOT be cut*, with the rule it would break.
-4. **Greedy cut-set (priority order):** starting from no cuts, add the admissible link that removes the most remaining expected impact.
+5. **Greedy cut-set (priority order):** starting from no cuts, add the admissible link that removes the most remaining expected impact.
    Re-check continuity for the whole set at every step. Stop after `max_cuts` (4 by default, 6 in the simulator panel) or when a further
    cut removes < 1% of the baseline expected impact. Gains are evaluated lazily: a link's earlier gain is used as an upper bound and
    recomputed only when it could win. With redundant routes this is a heuristic, like greedy itself.
-5. **Leave-one-out:** each chosen link is removed from the final set to show how much impact would return without it. A value near zero
+6. **Leave-one-out:** each chosen link is removed from the final set to show how much impact would return without it. A value near zero
    means it is redundant with the other cuts.
-6. **Residual risk:** the top paths still open after all cuts. Address these with preventive/reactive controls on the Mitigation page.
+7. **Residual risk:** the top paths still open after all cuts. Address these with preventive/reactive controls on the Mitigation page.
 
 Each recommended cut also carries an *In practice* hint: what "cutting" that relationship type means operationally (a firewall rule, revoking
 a vendor's management channel, replacing a package, removing an SSO trust). This hint is fixed guidance text by relationship type, not a model

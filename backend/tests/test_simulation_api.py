@@ -7,10 +7,11 @@ c = TestClient(app)
 
 def test_list_scenarios():
     r = c.get("/api/scenarios").json()
-    assert [s["id"] for s in r] == ["sc-student-device", "sc-faculty-credential", "sc-dependency-compromise", "sc-vendor-compromise"]
+    assert [s["id"] for s in r][:4] == ["sc-student-device", "sc-faculty-credential", "sc-dependency-compromise", "sc-vendor-compromise"]
+    assert len(r) == 9
     assert c.get("/api/scenarios/sc-student-device").json()["transition_rules"]
     assert c.get("/api/scenarios/nope").status_code == 404
-    assert len(c.get("/api/controls").json()) == 26
+    assert len(c.get("/api/controls").json()) == 29
 
 
 def test_run_and_retrieve_simulation():

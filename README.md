@@ -7,7 +7,7 @@ and compare preventive/reactive mitigations. See [CLAUDE.md](CLAUDE.md) and [doc
 > **All bundled data is SYNTHETIC and HYPOTHETICAL. It is not RVCE infrastructure.** Probabilities and control
 > effectiveness values are modelling assumptions, not measurements.
 
-**Status:** prototype, Milestone 8 (explainable attack analysis + hardening; see [docs/EXPLAINABILITY.md](docs/EXPLAINABILITY.md)); 250 backend tests. Milestone 7 was the release freeze (86 browser smoke checks). Milestones 1-6 done (M6 = ML anomaly detection + attack classification feeding alerts into the existing scenarios, see [docs/ML_DETECTION.md](docs/ML_DETECTION.md); trained on SYNTHETIC data only). Earlier: Milestones 1-5 (M5 = validation, reset, demo; see [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md), [docs/FINAL_TEST_REPORT.md](docs/FINAL_TEST_REPORT.md), [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)); Milestones 1-3: foundation, 4 attack scenarios, Monte Carlo engine, CycloneDX SBOM import, time-based reactive
+**Status:** prototype, Milestone 8 (explainable attack analysis + hardening; see [docs/EXPLAINABILITY.md](docs/EXPLAINABILITY.md)); 9 attack scenarios; 266 backend tests. Milestone 7 was the release freeze (86 browser smoke checks). Milestones 1-6 done (M6 = ML anomaly detection + attack classification feeding alerts into the existing scenarios, see [docs/ML_DETECTION.md](docs/ML_DETECTION.md); trained on SYNTHETIC data only). Earlier: Milestones 1-5 (M5 = validation, reset, demo; see [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md), [docs/FINAL_TEST_REPORT.md](docs/FINAL_TEST_REPORT.md), [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)); Milestones 1-3: foundation, 4 attack scenarios, Monte Carlo engine, CycloneDX SBOM import, time-based reactive
 containment, availability/continuity analysis and five-strategy mitigation comparison (see
 [docs/SIMULATION_MODEL.md](docs/SIMULATION_MODEL.md)), plus Milestone 4: a React + Vite + TypeScript + Cytoscape.js dashboard in
 `frontend/` (see [frontend/README.md](frontend/README.md) and [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)).
@@ -71,11 +71,27 @@ npm run dev
 
 Production-style build: `npm run build` then `npm run preview` (port 4173). Set `IMPACTGRAPH_API` to point the dev/preview proxy at another backend URL.
 
-## Reset to the clean 107-node baseline
+## Reset to the clean 119-node baseline
 
 UI: sidebar **Reset demo state...** (asks for confirmation). CLI: `python -m impactgraph.cli sbom-reset` (lists) / `--yes` (removes).
 API: `DELETE /api/sboms?confirm=true` and `DELETE /api/simulations?confirm=true`. Nothing is removed without confirmation.
 Browser smoke test: `cd frontend; npm run smoke -- http://localhost:5173` (needs Edge/Chrome; set `BROWSER` to its path if not auto-found).
+
+## Attack scenarios
+
+| id | entry points | what it shows |
+|---|---|---|
+| `sc-student-device` | student laptops, mobiles, BYOD | internal endpoint pivot |
+| `sc-faculty-credential` | faculty devices (stolen credentials, no malware) | credential replay |
+| `sc-dependency-compromise` | vulnerable / malicious packages | software supply chain |
+| `sc-vendor-compromise` | IT, ERP, library, payment, SMS vendors and APIs | third-party access |
+| `sc-lab-workstation` | CSE, ECE, Mechanical, Civil, Boeing, Samsung lab PCs | managed, domain-joined endpoint pivot |
+| `sc-iot-device` | hostel biometric terminals, rooftop solar inverters | unmanaged IoT foothold on the building network |
+| `sc-iot-vendor-cloud` | bus GPS tracking cloud, solar monitoring cloud | vendor firmware push / third-party script in the website |
+| `sc-assessment-platform` | QuiKLRN | tampered marks flowing into SAP results |
+| `sc-bank-fee-api` | Kotak fee API, bank-side account | forged payment responses into SAP |
+
+All entry probabilities and conditions are hypothetical assumptions (`scripts/generate_scenarios.py`).
 
 ## Explainable decision support (Milestone 8)
 
@@ -102,7 +118,7 @@ Dashboard: **ML Detection** page (generate synthetic telemetry -> detect -> clas
 ## Demo / verification commands
 
 ```powershell
-# API-level run of the 15-step demonstration (resets state first, restores the 107-node baseline at the end)
+# API-level run of the 15-step demonstration (resets state first, restores the 119-node baseline at the end)
 python scripts/demo_walkthrough.py http://127.0.0.1:8000
 # browser smoke suite (needs Edge/Chrome; backend + frontend running)
 cd frontend; npm run smoke -- http://localhost:5173

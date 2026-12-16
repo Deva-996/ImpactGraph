@@ -14,7 +14,7 @@ def test_dataset_loads(dataset):
 
 
 def test_node_count_in_range(dataset):
-    assert 85 <= len(dataset.nodes) <= 110
+    assert 85 <= len(dataset.nodes) <= 125  # ~85-110 synthetic + campus additions (v1.1)
 
 
 def test_node_ids_unique(dataset):

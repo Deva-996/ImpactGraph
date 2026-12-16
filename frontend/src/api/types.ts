@@ -243,7 +243,7 @@ export interface XPath { target: string; target_name: string; probability: numbe
 export interface XLink extends XEdge {
   in_plan: boolean; protects: XProtect[]; paired_evidence: XEvidence; impact_share: number; critical_path_share: number; traversal_share: number;
   solo_cut: XMetrics & { impact_reduction: number; impact_reduction_fraction: number };
-  continuity: { admissible: boolean; explanation: string }; status: "candidate" | "rejected_continuity" | "no_effect"; reason: string;
+  continuity: { admissible: boolean; explanation: string }; status: "candidate" | "rejected_continuity" | "rejected_essential" | "no_effect"; reason: string;
 }
 export interface XCut extends XEdge {
   order: number; critical_path_share: number; impact_share: number; protects: XProtect[]; paired_evidence: XEvidence;

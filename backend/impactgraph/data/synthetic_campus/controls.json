@@ -500,5 +500,61 @@
   "description": "Isolate only the affected segment; MUST preserve essential college services (never campus-wide shutdown) (effectiveness is a HYPOTHETICAL assumption)",
   "implementation_cost": 2,
   "operational_impact": 0.25
+ },
+ {
+  "id": "ctl-seg-iot",
+  "name": "Isolate campus IoT devices (own VLAN, vendor-cloud egress only)",
+  "type": "network_segmentation",
+  "category": "preventive",
+  "deployed": false,
+  "targets_nodes": [],
+  "targets_zones": [
+   "z-iot"
+  ],
+  "targets_relationships": [],
+  "assumed_effectiveness": 0.8,
+  "parameters": {},
+  "description": "Biometric, GPS and solar devices get no lateral access to campus networks (effectiveness is a HYPOTHETICAL assumption)",
+  "implementation_cost": 2,
+  "operational_impact": 0.05
+ },
+ {
+  "id": "ctl-iot-quarantine",
+  "name": "Quarantine compromised IoT devices",
+  "type": "endpoint_isolation",
+  "category": "reactive",
+  "deployed": false,
+  "targets_nodes": [],
+  "targets_zones": [
+   "z-iot"
+  ],
+  "targets_relationships": [],
+  "assumed_effectiveness": 0.7,
+  "parameters": {
+   "assumed_isolation_delay_hours": 1
+  },
+  "description": "Disable the switch ports / SIM of affected IoT device groups (effectiveness is a HYPOTHETICAL assumption)",
+  "implementation_cost": 1,
+  "operational_impact": 0.05
+ },
+ {
+  "id": "ctl-comm-block-saas",
+  "name": "Block integration with compromised SaaS / bank API",
+  "type": "communication_block",
+  "category": "reactive",
+  "deployed": false,
+  "targets_nodes": [
+   "cld-quiklrn",
+   "cld-bus-tracking",
+   "cld-solar-monitoring",
+   "api-kotak-fees"
+  ],
+  "targets_zones": [],
+  "targets_relationships": [],
+  "assumed_effectiveness": 0.7,
+  "parameters": {},
+  "description": "Suspend SAP's mark import / fee API and the website's tracking widget until verified (effectiveness is a HYPOTHETICAL assumption)",
+  "implementation_cost": 1,
+  "operational_impact": 0.15
  }
 ]

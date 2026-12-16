@@ -69,13 +69,13 @@ def test_security_controls_attached(graph):
 
 def test_summary(graph):
     s = summarize(graph)
-    assert s["node_count"] == 107 or 85 <= s["node_count"] <= 110
+    assert s["node_count"] == 119
     assert len(s["edges_by_type"]) == 11
     assert s["synthetic"] is True
 
 
 def test_typed_queries(graph):
-    assert len(nodes_by_type(graph, "database")) == 9
+    assert len(nodes_by_type(graph, "database")) == 10
     assert len(nodes_by_type(graph, "software_dependency")) == 15
 
 

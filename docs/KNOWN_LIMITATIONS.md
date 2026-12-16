@@ -1,6 +1,6 @@
 # Known Limitations (Milestone 5)
 
-- **Synthetic data only.** 107-node network and all probabilities/effectiveness/cost values are hypothetical assumptions; results are
+- **Synthetic data only.** 119-node network and all probabilities/effectiveness/cost values are hypothetical assumptions; results are
   model outputs, not measured risk. No RVCE data is included.
 - **Coarse time model.** 1 attack hop = 1 step; detection is a deterministic trigger (+ optional assumed probability). The ML detection (Milestone 6) only proposes alerts; it does not drive the time model.
 - **Sampling error only.** Confidence intervals reflect Monte Carlo variance, not parameter uncertainty.
@@ -18,7 +18,7 @@
 
 ## ML detection (Milestone 6)
 - Models are trained and evaluated on **synthetic** telemetry from one generator; reported metrics reflect the generator's assumptions, not real networks. UNSW-NB15 is used only in the separate public mode (docs/PUBLIC_DATASET_UNSW_NB15.md: flow features, not campus telemetry, modest RF macro-F1 0.511); CICIDS2017 was not used.
-- Train and test share the same 107 node ids and the same generator; no unseen-node generalisation is measured. The Random Forest sees the node class, so it partly learns "which category fits which component".
+- Train and test share the same 119 node ids and the same generator; no unseen-node generalisation is measured. The Random Forest sees the node class, so it partly learns "which category fits which component".
 - Isolation Forest flags ~5% of normal telemetry (by design of contamination = 0.05) and benign spikes; every alert needs human review. Weak (stealthy) attacks are missed (recall ~0.75-0.86).
 - Alerts are stored in memory (lost on backend restart); trained models persist in `backend/model_store/`.
 - Telemetry is one window per component (no time-series modelling); imported SBOM package nodes receive the "package" profile.
@@ -35,6 +35,7 @@
   the noisy-OR, not a causal or Shapley decomposition.
 - The recommended cut-set comes from a greedy heuristic over links seen in the baseline run (max 12 candidates, 4 cuts); it is not guaranteed minimal.
 - "Cutting" a link is modelled as blocking every attack transition over it (p = 0) for the whole run; the "In practice" hints are fixed guidance text per relationship type.
+- The 5 v1.1 scenarios (lab, IoT device, IoT vendor cloud, QuiKLRN, bank API) are not reachable from ML alerts: the ML classifier still has only the 4 original attack categories.
 - The decision-support panel analyses the attack before containment. The reactive plan blocks its links only after detection, so the two sets of numbers answer different questions (both are shown).
 - With a large containment plan (~140-200 links), only the top 20 plan links are re-simulated one by one; the rest are ranked by usage metrics only.
 - The decision record is a local JSON download; it is not stored or signed by the server.

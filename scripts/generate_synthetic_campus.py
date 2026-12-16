@@ -18,6 +18,7 @@ ZONES = [
  ("z-vendor","Third-Party Vendors & APIs",1,"third_party","External vendors and externally hosted APIs"),
  ("z-cloud","Cloud Services",2,"third_party","Externally hosted SaaS / cloud platforms"),
  ("z-software","Software Supply Chain",2,"software","Third-party software packages (SBOM components)"),
+ ("z-iot","Campus IoT & Building Systems",1,"internal","Bus GPS trackers, hostel biometric devices, rooftop solar inverters: embedded, rarely patched devices"),
 ]
 NODES=[]
 def N(id,name,type,subtype,zone,crit,desc="",vulns=None,purl=None,version=None,eco=None,**attrs):
@@ -148,6 +149,24 @@ PK=[("log4j-core","pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1","2.14.1
  ("lab-simulation-toolkit","pkg:generic/lab-simulation-toolkit@2021.2","2021.2","generic",None)]
 for n,purl,ver,eco,v in PK:
     N(f"pkg-{n}",f"{n} {ver}","software_dependency","package","z-software",3,vulns=[v] if v else None,purl=purl,version=ver,eco=eco)
+
+# ---- campus additions (v1.1): systems named by the project team; attributes, counts and vulnerabilities are HYPOTHETICAL
+N("lab-ep-boeing","Boeing Lab Workstations","endpoint_group","lab_workstation","z-labs",3,device_count=40,managed=True,os="mixed",sponsor="Boeing")
+N("lab-ep-samsung","Samsung Lab Workstations","endpoint_group","lab_workstation","z-labs",3,device_count=60,managed=True,os="mixed",sponsor="Samsung")
+N("iot-hostel-biometric","Hostel Biometric Attendance Devices","endpoint_group","biometric_terminal","z-iot",3,
+  vulns=[V("SYN-2026-0013","Default admin credentials on biometric terminals (hypothetical)",8.1,True)],
+  device_count=20,managed=False,data_classification="restricted",note="stores fingerprint templates")
+N("iot-bus-gps","Campus Bus GPS Trackers","endpoint_group","gps_tracker","z-iot",2,device_count=30,managed=False,connectivity="cellular")
+N("iot-solar-inverters","Rooftop Solar Inverters & Data Logger","infrastructure_asset","solar_inverter_gateway","z-iot",3,
+  vulns=[V("SYN-2026-0014","Unauthenticated web interface on inverter data logger (hypothetical)",7.5,True)],managed=False)
+N("cld-bus-tracking","Bus GPS Tracking Platform (vendor cloud)","cloud_service","saas","z-cloud",2)
+N("cld-solar-monitoring","Solar Monitoring Portal (vendor cloud)","cloud_service","saas","z-cloud",2)
+N("cld-quiklrn","QuiKLRN Online Assessment Platform","cloud_service","saas","z-cloud",4,data_classification="confidential")
+N("app-sap","SAP (Fees, Results & Student Finance)","application","erp","z-apps",5,auth_required=True,data_classification="restricted")
+N("db-sap","SAP Database (fees & results)","database","dbms","z-services",5,engine="relational",data_classification="restricted")
+N("ven-kotak-bank","Kotak Mahindra Bank (on-campus branch)","vendor","bank","z-vendor",4,
+  note="branch network assumed separate from the campus LAN; integrates through the fee-payment API")
+N("api-kotak-fees","Kotak Bank Fee Collection API","api","payment_api","z-vendor",5,auth_method="api_key",protocol="https")
 
 nodes_by_id={n["id"]:n for n in NODES}; assert len(nodes_by_id)==len(NODES)
 
@@ -327,6 +346,55 @@ for a,b in D: R("software_dependency",a,f"pkg-{b}","direct dependency",scope="di
 for a,b in [("spring-web","jackson-databind"),("spring-web","tomcat-embed"),("requests","urllib3"),("urllib3","openssl"),("moodle-plugin-quiz","lodash")]:
     R("software_dependency",f"pkg-{a}",f"pkg-{b}","transitive dependency",scope="transitive",req=["package_compromise"])
 
+# ---- campus additions (v1.1): relationships of the new systems (existing relationships unchanged)
+NEW_LABS=("lab-ep-boeing","lab-ep-samsung")
+for n in NEW_LABS:
+    link(n,"lab-switch")
+    R("access",n,"lab-fileserver","lab storage","write",trust=2,req=["credential"],ess=True)
+    R("access",n,"lab-license-server","license checkout","execute",trust=2,ess=True)
+    R("access",n,"lab-deploy-server","image pull","read",trust=2)
+    R("access",n,"app-lms","lab coursework","write",trust=2,req=["credential"])
+    R("access",n,"cld-quiklrn","online assessments in labs","write",trust=2,req=["credential"])
+    R("management","svc-patch-mgmt",n,"patch/software push","execute",trust=4,req=["server_compromise"])
+    R("management","lab-deploy-server",n,"image deployment","admin",trust=4,req=["server_compromise"])
+    R("trust","svc-ad",n,"domain membership / GPO / credential trust",trust=4)
+    R("authentication",n,"svc-ad","domain logon","read",trust=4,proto="kerberos",port=88)
+    R("service_dependency",n,"svc-dns-dhcp","DNS/DHCP",ess=True)
+# IoT: devices sit on the building networks (flat), and talk to their vendor clouds
+link("iot-hostel-biometric","core-dist-hostel")
+R("access","iot-hostel-biometric","app-hostel-mgmt","attendance upload to hostel system","write",trust=2,req=["device_credential"],proto="https",port=443)
+link("iot-solar-inverters","core-dist-academic")
+R("service_dependency","iot-solar-inverters","cld-solar-monitoring","telemetry upload to vendor portal")
+R("trust","cld-solar-monitoring","iot-solar-inverters","vendor cloud trusted to push settings/firmware",trust=2)
+link("iot-bus-gps","ext-internet")
+R("access","iot-bus-gps","cld-bus-tracking","GPS position upload (cellular)","write",trust=1,req=["device_credential"],proto="https",port=443)
+R("service_dependency","app-website","cld-bus-tracking","live bus locations shown on website")
+R("trust","cld-bus-tracking","app-website","website embeds the tracking widget/script",trust=2)
+# QuiKLRN (SaaS assessments)
+for e in ("stu-ep-laptops","stu-ep-mobiles","stu-ep-byod"):
+    R("access",e,"cld-quiklrn","online assessments","write",trust=2,req=["credential"],ess=(e=="stu-ep-laptops"))
+for e in ("fac-ep-laptops","fac-ep-desktops"):
+    R("access",e,"cld-quiklrn","set and grade assessments","write",trust=3,req=["credential"])
+R("trust","svc-sso-idp","cld-quiklrn","SAML federation (assumed)",trust=4)
+# SAP (fees, results)
+R("authentication","app-sap","svc-sso-idp","application login via SSO","read",trust=4,ess=True,proto="https",port=443)
+R("trust","svc-sso-idp","app-sap","SSO assertion trust",trust=5)
+R("data_access","app-sap","db-sap","application data store","write",trust=4,ess=True,proto="tcp",port=30015)
+R("data_access","svc-backup","db-sap","backup read access","read",trust=4,req=["server_compromise"])
+R("service_dependency","app-sap","svc-dns-dhcp","name resolution",ess=True)
+R("hosted_on","app-sap","svc-vm-cluster","runs as virtual machine",trust=5)
+R("access","adm-ep-finance","app-sap","fee management","write",trust=5,req=["credential"],ess=True)
+R("access","adm-ep-exam-cell","app-sap","results publication","write",trust=5,req=["credential"],ess=True)
+R("access","adm-ep-registrar","app-sap","student records","read",trust=4,req=["credential"])
+R("access","fac-ep-hod","app-sap","department results","read",trust=3,req=["credential"])
+for e in ("stu-ep-laptops","stu-ep-mobiles"):
+    R("access",e,"app-sap","view fees and results","read",trust=2,req=["credential"])
+R("service_dependency","app-sap","cld-quiklrn","import assessment marks")
+R("trust","cld-quiklrn","app-sap","SAP trusts imported marks",trust=3)
+R("api_integration","app-sap","api-kotak-fees","fee collection and reconciliation",trust=2,ess=True,req=["api_credential"],proto="https",port=443)
+# Kotak Bank
+R("vendor_supplies","ven-kotak-bank","api-kotak-fees","bank operates the fee-payment API")
+
 # ---- controls
 C=[]
 def CT(id,name,type,cat,dep,eff,desc,nodes=(),zones=(),rels=(),**params):
@@ -368,6 +436,15 @@ CT("ctl-emergency-containment","Targeted emergency containment","emergency_conta
    "Isolate only the affected segment; MUST preserve essential college services (never campus-wide shutdown)",
    zones=["z-admin","z-services","z-apps"],preserves_essential_flows=True,scope="affected segment only")
 
+# campus additions (v1.1): controls for the new systems (existing controls unchanged)
+CT("ctl-seg-iot","Isolate campus IoT devices (own VLAN, vendor-cloud egress only)","network_segmentation","preventive",False,0.80,
+   "Biometric, GPS and solar devices get no lateral access to campus networks",zones=["z-iot"])
+CT("ctl-iot-quarantine","Quarantine compromised IoT devices","endpoint_isolation","reactive",False,0.70,
+   "Disable the switch ports / SIM of affected IoT device groups",zones=["z-iot"],assumed_isolation_delay_hours=1)
+CT("ctl-comm-block-saas","Block integration with compromised SaaS / bank API","communication_block","reactive",False,0.70,
+   "Suspend SAP's mark import / fee API and the website's tracking widget until verified",
+   nodes=["cld-quiklrn","cld-bus-tracking","cld-solar-monitoring","api-kotak-fees"])
+
 # ---- continuity rules
 S=lambda **k:k
 RULES=[
@@ -393,15 +470,16 @@ RULES=[
  S(id="cr-lab-license",name="Lab workstations -> License server",kind="reachability",
    sources=S(ids=["lab-ep-cse","lab-ep-ece","lab-ep-mech","lab-ep-civil"]),targets=S(ids=["lab-license-server"]),allowed_edge_types=["network_connection"]),
 ]
-META=dict(dataset_id="synthetic-campus-v1",name="Synthetic Engineering College Network",version="1.0.0",synthetic=True,
- description="Hypothetical engineering-college infrastructure for ImpactGraph development.",
+META=dict(dataset_id="synthetic-campus-v1",name="Synthetic Engineering College Network",version="1.1.0",synthetic=True,
+ description="Hypothetical engineering-college infrastructure for ImpactGraph development. v1.1 adds campus systems named by the project team "
+             "(Boeing/Samsung labs, hostel biometrics, bus GPS, rooftop solar, QuiKLRN, SAP, Kotak Bank); their attributes remain hypothetical.",
  disclaimer="ALL DATA IS SYNTHETIC AND HYPOTHETICAL. It is NOT RVCE infrastructure. Probabilities, effectiveness and criticality values are modelling assumptions, not measurements.")
 # HYPOTHETICAL relative cost (effort units; 0 = already deployed) and operational burden index (0-1)
 COST={"ctl-mfa-vpn":(1,0.05),"ctl-mfa-sso":(2,0.10),"ctl-mfa-privileged":(1,0.05),"ctl-seg-student-labs":(4,0.20),
  "ctl-seg-admin-finance":(3,0.10),"ctl-seg-services-db":(4,0.10),"ctl-acl-dmz-to-core":(2,0.05),"ctl-least-priv-admin":(3,0.15),
  "ctl-least-priv-db":(3,0.10),"ctl-patch-critical-deps":(2,0.05),"ctl-patch-all-deps":(4,0.10),"ctl-patch-edge":(1,0.05),
  "ctl-vendor-restriction":(2,0.15),"ctl-api-auth":(3,0.05),"ctl-detection-soc":(5,0.05),"ctl-response-playbook":(2,0.05),
- "ctl-endpoint-isolation":(3,0.10),"ctl-vendor-disable":(1,0.10),"ctl-comm-block-api":(1,0.10),"ctl-emergency-containment":(2,0.25)}
+ "ctl-endpoint-isolation":(3,0.10),"ctl-seg-iot":(2,0.05),"ctl-iot-quarantine":(1,0.05),"ctl-comm-block-saas":(1,0.15),"ctl-vendor-disable":(1,0.10),"ctl-comm-block-api":(1,0.10),"ctl-emergency-containment":(2,0.25)}
 for c in C:
     c["implementation_cost"],c["operational_impact"]=COST.get(c["id"],(0,0.0))
 def dump(name,obj): (OUT/name).write_text(json.dumps(obj,indent=1)+"\n",encoding="utf-8")

@@ -14,7 +14,7 @@ import { Card, Empty, ErrorBox, Spinner, Stat, Tabs, num, pct, useAction, useAsy
 
 const rel = (t: string) => t.replace(/_/g, " ");
 const STATUS: Record<string, [string, string]> = {
-  candidate: ["ok", "effective · allowed"], rejected_continuity: ["bad", "breaks an essential service"], no_effect: ["", "no effect alone"],
+  candidate: ["ok", "effective · allowed"], rejected_continuity: ["bad", "breaks an essential service"], rejected_essential: ["bad", "essential service link"], no_effect: ["", "no effect alone"],
 };
 
 export function toPathResult(p: XPath, trials: number): PathResult {
@@ -196,8 +196,8 @@ function Decide({ x, res, req, plan, onShowCuts }: { x: ExplainResult; res: SimR
     const seen = new Set(rec.map((r) => r.id));
     const more = x.link_analysis.links.filter((l) => !seen.has(l.edge_id) && l.status !== "no_effect")
       .map((l) => ({ id: l.edge_id, label: `${l.attack_from_name} → ${l.attack_to_name}`, rel: l.rel_type,
-        hint: `${l.in_plan ? "in plan" : "not in plan"} · −${pct(l.solo_cut.impact_reduction_fraction, 1)} damage alone${l.status === "rejected_continuity" ? " · BREAKS an essential service" : ""}`,
-        kind: l.status === "rejected_continuity" ? "blocked" : l.in_plan ? "plan" : "extra" }));
+        hint: `${l.in_plan ? "in plan" : "not in plan"} · −${pct(l.solo_cut.impact_reduction_fraction, 1)} damage alone${l.status.startsWith("rejected") ? " · BREAKS an essential service" : ""}`,
+        kind: l.status.startsWith("rejected") ? "blocked" : l.in_plan ? "plan" : "extra" }));
     return [...rec, ...more];
   }, [x]);
   const [sel, setSel] = useState<string[]>(() => x.recommended_cuts.map((c) => c.edge_id));

@@ -1884,5 +1884,239 @@
   "version": "2021.2",
   "ecosystem": "generic",
   "synthetic": true
+ },
+ {
+  "id": "lab-ep-boeing",
+  "name": "Boeing Lab Workstations",
+  "type": "endpoint_group",
+  "subtype": "lab_workstation",
+  "zone": "z-labs",
+  "criticality": 3,
+  "description": "Boeing Lab Workstations",
+  "attributes": {
+   "device_count": 40,
+   "managed": true,
+   "os": "mixed",
+   "sponsor": "Boeing"
+  },
+  "vulnerabilities": [],
+  "purl": null,
+  "version": null,
+  "ecosystem": null,
+  "synthetic": true
+ },
+ {
+  "id": "lab-ep-samsung",
+  "name": "Samsung Lab Workstations",
+  "type": "endpoint_group",
+  "subtype": "lab_workstation",
+  "zone": "z-labs",
+  "criticality": 3,
+  "description": "Samsung Lab Workstations",
+  "attributes": {
+   "device_count": 60,
+   "managed": true,
+   "os": "mixed",
+   "sponsor": "Samsung"
+  },
+  "vulnerabilities": [],
+  "purl": null,
+  "version": null,
+  "ecosystem": null,
+  "synthetic": true
+ },
+ {
+  "id": "iot-hostel-biometric",
+  "name": "Hostel Biometric Attendance Devices",
+  "type": "endpoint_group",
+  "subtype": "biometric_terminal",
+  "zone": "z-iot",
+  "criticality": 3,
+  "description": "Hostel Biometric Attendance Devices",
+  "attributes": {
+   "device_count": 20,
+   "managed": false,
+   "data_classification": "restricted",
+   "note": "stores fingerprint templates"
+  },
+  "vulnerabilities": [
+   {
+    "id": "SYN-2026-0013",
+    "title": "Default admin credentials on biometric terminals (hypothetical)",
+    "cvss": 8.1,
+    "exploit_available": true,
+    "patch_available": true,
+    "affected_versions": null,
+    "description": "HYPOTHETICAL vulnerability record for simulation input; not a real CVE."
+   }
+  ],
+  "purl": null,
+  "version": null,
+  "ecosystem": null,
+  "synthetic": true
+ },
+ {
+  "id": "iot-bus-gps",
+  "name": "Campus Bus GPS Trackers",
+  "type": "endpoint_group",
+  "subtype": "gps_tracker",
+  "zone": "z-iot",
+  "criticality": 2,
+  "description": "Campus Bus GPS Trackers",
+  "attributes": {
+   "device_count": 30,
+   "managed": false,
+   "connectivity": "cellular"
+  },
+  "vulnerabilities": [],
+  "purl": null,
+  "version": null,
+  "ecosystem": null,
+  "synthetic": true
+ },
+ {
+  "id": "iot-solar-inverters",
+  "name": "Rooftop Solar Inverters & Data Logger",
+  "type": "infrastructure_asset",
+  "subtype": "solar_inverter_gateway",
+  "zone": "z-iot",
+  "criticality": 3,
+  "description": "Rooftop Solar Inverters & Data Logger",
+  "attributes": {
+   "managed": false
+  },
+  "vulnerabilities": [
+   {
+    "id": "SYN-2026-0014",
+    "title": "Unauthenticated web interface on inverter data logger (hypothetical)",
+    "cvss": 7.5,
+    "exploit_available": true,
+    "patch_available": true,
+    "affected_versions": null,
+    "description": "HYPOTHETICAL vulnerability record for simulation input; not a real CVE."
+   }
+  ],
+  "purl": null,
+  "version": null,
+  "ecosystem": null,
+  "synthetic": true
+ },
+ {
+  "id": "cld-bus-tracking",
+  "name": "Bus GPS Tracking Platform (vendor cloud)",
+  "type": "cloud_service",
+  "subtype": "saas",
+  "zone": "z-cloud",
+  "criticality": 2,
+  "description": "Bus GPS Tracking Platform (vendor cloud)",
+  "attributes": {},
+  "vulnerabilities": [],
+  "purl": null,
+  "version": null,
+  "ecosystem": null,
+  "synthetic": true
+ },
+ {
+  "id": "cld-solar-monitoring",
+  "name": "Solar Monitoring Portal (vendor cloud)",
+  "type": "cloud_service",
+  "subtype": "saas",
+  "zone": "z-cloud",
+  "criticality": 2,
+  "description": "Solar Monitoring Portal (vendor cloud)",
+  "attributes": {},
+  "vulnerabilities": [],
+  "purl": null,
+  "version": null,
+  "ecosystem": null,
+  "synthetic": true
+ },
+ {
+  "id": "cld-quiklrn",
+  "name": "QuiKLRN Online Assessment Platform",
+  "type": "cloud_service",
+  "subtype": "saas",
+  "zone": "z-cloud",
+  "criticality": 4,
+  "description": "QuiKLRN Online Assessment Platform",
+  "attributes": {
+   "data_classification": "confidential"
+  },
+  "vulnerabilities": [],
+  "purl": null,
+  "version": null,
+  "ecosystem": null,
+  "synthetic": true
+ },
+ {
+  "id": "app-sap",
+  "name": "SAP (Fees, Results & Student Finance)",
+  "type": "application",
+  "subtype": "erp",
+  "zone": "z-apps",
+  "criticality": 5,
+  "description": "SAP (Fees, Results & Student Finance)",
+  "attributes": {
+   "auth_required": true,
+   "data_classification": "restricted"
+  },
+  "vulnerabilities": [],
+  "purl": null,
+  "version": null,
+  "ecosystem": null,
+  "synthetic": true
+ },
+ {
+  "id": "db-sap",
+  "name": "SAP Database (fees & results)",
+  "type": "database",
+  "subtype": "dbms",
+  "zone": "z-services",
+  "criticality": 5,
+  "description": "SAP Database (fees & results)",
+  "attributes": {
+   "engine": "relational",
+   "data_classification": "restricted"
+  },
+  "vulnerabilities": [],
+  "purl": null,
+  "version": null,
+  "ecosystem": null,
+  "synthetic": true
+ },
+ {
+  "id": "ven-kotak-bank",
+  "name": "Kotak Mahindra Bank (on-campus branch)",
+  "type": "vendor",
+  "subtype": "bank",
+  "zone": "z-vendor",
+  "criticality": 4,
+  "description": "Kotak Mahindra Bank (on-campus branch)",
+  "attributes": {
+   "note": "branch network assumed separate from the campus LAN; integrates through the fee-payment API"
+  },
+  "vulnerabilities": [],
+  "purl": null,
+  "version": null,
+  "ecosystem": null,
+  "synthetic": true
+ },
+ {
+  "id": "api-kotak-fees",
+  "name": "Kotak Bank Fee Collection API",
+  "type": "api",
+  "subtype": "payment_api",
+  "zone": "z-vendor",
+  "criticality": 5,
+  "description": "Kotak Bank Fee Collection API",
+  "attributes": {
+   "auth_method": "api_key",
+   "protocol": "https"
+  },
+  "vulnerabilities": [],
+  "purl": null,
+  "version": null,
+  "ecosystem": null,
+  "synthetic": true
  }
 ]

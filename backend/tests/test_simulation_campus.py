@@ -1,4 +1,4 @@
-"""Scenario/engine tests against the 107-node synthetic campus graph."""
+"""Scenario/engine tests against the 119-node synthetic campus graph."""
 import math
 
 import pytest
@@ -8,7 +8,8 @@ from impactgraph.simulation import (SimulationConfig, build_transition_table, ca
                                     compute_probabilities, default_variants, get_scenario, resolve_controls,
                                     run_simulation, simulate_raw)
 
-IDS = ["sc-student-device", "sc-faculty-credential", "sc-dependency-compromise", "sc-vendor-compromise"]
+IDS = ["sc-student-device", "sc-faculty-credential", "sc-dependency-compromise", "sc-vendor-compromise",
+       "sc-lab-workstation", "sc-iot-device", "sc-iot-vendor-cloud", "sc-assessment-platform", "sc-bank-fee-api"]
 
 
 @pytest.fixture(scope="module")
@@ -21,7 +22,7 @@ def sc_of(bundle, sid):
     return get_scenario(bundle.dataset, sid)
 
 
-def test_four_scenarios_defined_with_required_fields(dataset):
+def test_all_scenarios_defined_with_required_fields(dataset):
     assert [s.id for s in dataset.scenarios] == IDS
     for s in dataset.scenarios:
         assert s.category and s.description and s.entry_points and s.applicable_node_types and s.transition_rules
@@ -35,7 +36,7 @@ def test_all_scenarios_run_with_valid_outputs(runs, sid):
     r = runs[sid]
     s = r.summary
     assert s["trials"] == 2000 and s["probability_any_entry_compromised"] > 0
-    assert 0 < s["expected_compromised_components"] < 107
+    assert 0 < s["expected_compromised_components"] < 119
     assert 0 <= s["probability_reach_critical_asset"] <= 1 and 0 < s["expected_impact_fraction"] < 1
     assert all(0 <= n.compromise_probability <= 1 and n.ci95_low <= n.compromise_probability <= n.ci95_high for n in r.nodes)
     assert r.top_paths and r.visualization["edges"] and r.visualization["sample_trials"]
@@ -89,6 +90,38 @@ def test_vendor_reach_limited_to_explicit_relationships(bundle):
             assert g.has_edge(*((t.src, t.dst) if t.direction == "forward" else (t.dst, t.src)), key=t.edge_key)
     vendor_targets = {t.dst for t in table if t.src == "ven-library-saas"}
     assert vendor_targets == {"app-library"}  # supplies + management only touch its own product
+
+
+@pytest.mark.parametrize("sid", ["sc-iot-vendor-cloud", "sc-assessment-platform", "sc-bank-fee-api"])
+def test_new_third_party_scenarios_use_only_explicit_relationships(bundle, sid):
+    g, sc = bundle.graph, sc_of(bundle, sid)
+    for t in build_transition_table(g, sc):
+        if g.nodes[t.src]["type"] in ("vendor", "api", "cloud_service"):
+            assert t.rel_type != "network_connection"
+
+
+def test_bank_reach_is_limited_to_its_fee_api(bundle):
+    table = build_transition_table(bundle.graph, sc_of(bundle, "sc-bank-fee-api"))
+    assert {t.dst for t in table if t.src == "ven-kotak-bank"} == {"api-kotak-fees"}
+    assert {t.dst for t in table if t.src == "api-kotak-fees"} == {"app-sap"}  # forged responses reach only the caller
+
+
+def test_iot_and_saas_entry_paths_follow_the_modelled_links(runs):
+    first = lambda sid: {tuple(p.nodes[:2]) for p in runs[sid].top_paths}
+    assert ("iot-hostel-biometric", "app-hostel-mgmt") in first("sc-iot-device")
+    assert ("cld-quiklrn", "app-sap") in first("sc-assessment-platform")
+    assert ("cld-bus-tracking", "app-website") in first("sc-iot-vendor-cloud")
+
+
+def test_new_controls_reduce_their_scenarios(bundle):
+    def impact(sid, **kw):
+        return run_simulation(bundle.graph, sc_of(bundle, sid), SimulationConfig(scenario_id=sid, trials=2000, seed=5, **kw)).summary["expected_impact_score"]
+    assert impact("sc-iot-device", extra_controls=["ctl-seg-iot"]) < impact("sc-iot-device")
+    # the SaaS block lists QuiKLRN's trust link into SAP; it only helps if applied before the first hop (reactive is too late)
+    r = run_simulation(bundle.graph, sc_of(bundle, "sc-assessment-platform"),
+                       SimulationConfig(scenario_id="sc-assessment-platform", trials=500, seed=5, reactive={"controls": ["ctl-comm-block-saas"]}))
+    assert any("trus__cld-quiklrn__app-sap" in a["blocked_relationships"] for a in r.reactive["actions"])
+    assert impact("sc-assessment-platform", blocked_relationships=["trus__cld-quiklrn__app-sap"]) < impact("sc-assessment-platform")
 
 
 def test_faculty_scenario_has_no_raw_network_movement(bundle):

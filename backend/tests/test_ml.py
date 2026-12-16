@@ -145,6 +145,8 @@ def test_retrain_with_contamination_assumption(model_store):
     assert r.status_code == 200 and r.json()["contamination"] == 0.01
     assert client.post("/api/ml/models/train", json={"contamination": 0.9}).status_code == 422
     assert M.status()["contamination"] == 0.01
+    # restore the module's default model so later alert tests do not depend on this strict 1% assumption
+    M.train_models(_bundle().graph, n_train=3000, n_test=1500, n_estimators=60)
 
 
 # ---- alerts & mapping
