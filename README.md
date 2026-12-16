@@ -12,6 +12,8 @@ containment, availability/continuity analysis and five-strategy mitigation compa
 [docs/SIMULATION_MODEL.md](docs/SIMULATION_MODEL.md)), plus Milestone 4: a React + Vite + TypeScript + Cytoscape.js dashboard in
 `frontend/` (see [frontend/README.md](frontend/README.md) and [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)).
 
+**New to the project?** Read the [team guide (PDF)](docs/ImpactGraph_Team_Guide.pdf): setup, architecture, the campus model, all scenarios with current results, decision support and limitations.
+
 ## Setup (Windows PowerShell, Python 3.10+)
 
 ```powershell
